@@ -1255,7 +1255,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
         closed: z.boolean().optional().describe("true closes the sprint, false opens it again"),
       }),
       outputSchema: sprintShape,
-      annotations: WRITE,
+      annotations: { ...WRITE, destructiveHint: true },
     },
     ({ project, sprint, name, start, finish, closed }) =>
       run(async () => {
@@ -1345,6 +1345,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
       }),
       outputSchema: z.object({ id: z.number(), name: z.string(), size: count, url: z.string().describe("Address of the file in Taiga") }),
       annotations: WRITE,
+      _meta: { "anthropic/requiresUserInteraction": true },
     },
     ({ project, ref, path, description }) =>
       run(async () => {
@@ -1393,6 +1394,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
         next: z.string().optional().describe("What to do before calling again"),
       }),
       annotations: { ...WRITE, destructiveHint: true },
+      _meta: { "anthropic/requiresUserInteraction": true },
     },
     ({ project, ref, confirm }, ctx) =>
       show(async () => {
@@ -1430,6 +1432,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
         next: z.string().optional().describe("What to do before calling again"),
       }),
       annotations: { ...WRITE, destructiveHint: true },
+      _meta: { "anthropic/requiresUserInteraction": true },
     },
     ({ project, sprint, confirm }, ctx) =>
       show(async () => {
@@ -1466,6 +1469,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
         next: z.string().optional().describe("What to do before calling again"),
       }),
       annotations: { ...WRITE, destructiveHint: true },
+      _meta: { "anthropic/requiresUserInteraction": true },
     },
     ({ project, slug, confirm }, ctx) =>
       show(async () => {

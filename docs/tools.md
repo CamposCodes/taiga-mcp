@@ -62,13 +62,17 @@ The 12 read tools are always registered. The 11 write tools are registered only 
 | `taiga_issues_create` | `false` | `false` | `false` | Adds an issue |
 | `taiga_issues_update` | `false` | `true` | `false` | Replaces fields of an issue: a description or the tags are overwritten |
 | `taiga_sprints_create` | `false` | `false` | `false` | Adds a sprint |
-| `taiga_sprints_update` | `false` | `false` | `false` | Changes the name, the days or the closed state of a sprint; nothing is overwritten that cannot be set back |
+| `taiga_sprints_update` | `false` | `true` | `false` | Changes the name, the days or the closed state of a sprint; the old name and days are overwritten |
 | `taiga_wiki_create` | `false` | `false` | `false` | Adds a wiki page |
 | `taiga_wiki_update` | `false` | `true` | `false` | Replaces the whole text of a wiki page |
 | `taiga_attachments_add` | `false` | `false` | `false` | Adds a file to an item. Reads a file of the machine |
 | `taiga_items_delete` | `false` | `true` | `false` | Deletes an item for good, on the second call |
 | `taiga_sprints_delete` | `false` | `true` | `false` | Deletes a sprint for good, on the second call; its user stories go back to the backlog |
 | `taiga_wiki_delete` | `false` | `true` | `false` | Deletes a wiki page for good, on the second call |
+
+The four tools that delete or send a file (`taiga_attachments_add`, `taiga_items_delete`, `taiga_sprints_delete`,
+`taiga_wiki_delete`) also carry `_meta: { "anthropic/requiresUserInteraction": true }` in `tools/list`: a client that
+understands it, such as Claude Code, asks the user on every call, even in a mode that approves automatically.
 
 `idempotentHint` is set only on `taiga_attachments_get`. On the others it has its default, `false`: calling a
 create tool twice creates two items, and a repeated edit with a `comment` leaves two comments.

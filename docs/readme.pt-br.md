@@ -524,6 +524,7 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
     - `finish` (string, opcional): Novo último dia, AAAA-MM-DD
     - `closed` (boolean, opcional): true fecha a sprint, false a reabre
   - Somente leitura: **false**
+  - Destrutiva: **true**
 - **taiga_wiki_create**
   - Título: Criar uma página da wiki
   - Descrição: Cria uma página da wiki com um slug e o texto (Markdown). A resposta traz o endereço dela. taiga_wiki_list passa a listá-la; um link no menu lateral da wiki não é criado.

@@ -487,7 +487,7 @@ await scenario('TAIGA_WRITE=1 adds 11 tools that write, and none that deletes', 
   assert.deepEqual(writer.tools.slice(12).map((t) => t.name), ['taiga_userstories_create', 'taiga_userstories_update', 'taiga_tasks_create', 'taiga_tasks_update', 'taiga_issues_create', 'taiga_issues_update', 'taiga_sprints_create', 'taiga_sprints_update', 'taiga_wiki_create', 'taiga_wiki_update', 'taiga_attachments_add'])
   assert.ok(writer.tools.slice(12).every((t) => t.annotations.readOnlyHint === false && t.outputSchema))
   assert.ok(writer.tools.every((t) => t.inputSchema.additionalProperties === false))
-  assert.deepEqual(writer.tools.filter((t) => t.annotations.destructiveHint).map((t) => t.name), ['taiga_userstories_update', 'taiga_tasks_update', 'taiga_issues_update', 'taiga_wiki_update'])
+  assert.deepEqual(writer.tools.filter((t) => t.annotations.destructiveHint).map((t) => t.name), ['taiga_userstories_update', 'taiga_tasks_update', 'taiga_issues_update', 'taiga_sprints_update', 'taiga_wiki_update'])
   assert.match(writer.instructions, /do not work around it.*Nothing can be deleted\./)
   assert.match(w.stderr(), /\(writes user stories, tasks, issues and attachments\)/)
 })
@@ -750,6 +750,12 @@ await scenario('TAIGA_DELETE=1 adds the three tools that delete, marked as destr
   assert.ok(deleter.tools.slice(23).every((t) => t.annotations.destructiveHint === true && t.annotations.readOnlyHint === false))
   assert.match(deleter.instructions, /taiga_items_delete, a sprint with taiga_sprints_delete and a wiki page with taiga_wiki_delete, each in two calls.*only after a yes/)
   assert.match(d.stderr(), /\(writes user stories, tasks, issues and attachments, and deletes them\)/)
+})
+await scenario('In full mode tools/list asks the client to ask the user on the four tools that delete or send a file, and marks taiga_sprints_update as destructive', async () => {
+  const asking = ['taiga_attachments_add', 'taiga_items_delete', 'taiga_sprints_delete', 'taiga_wiki_delete']
+  assert.deepEqual(deleter.tools.filter((t) => t._meta?.['anthropic/requiresUserInteraction'] === true).map((t) => t.name).sort(), asking)
+  assert.ok(deleter.tools.every((t) => !t._meta || Object.keys(t._meta).every((key) => key === 'anthropic/requiresUserInteraction')))
+  assert.equal(deleter.tools.find((t) => t.name === 'taiga_sprints_update').annotations.destructiveHint, true)
 })
 await scenario('docs/tools.md describes exactly the tools and the parameters that tools/list gives, in the same order', async () => {
   const documented = readFileSync('docs/tools.md', 'utf8').split(/^### `/m).slice(1).map((part) => [part.slice(0, part.indexOf('`')), [...part.matchAll(/^\| `(\w+)` \|/gm)].map((row) => row[1])])

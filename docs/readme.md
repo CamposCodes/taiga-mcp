@@ -514,6 +514,7 @@ fails when the two differ. Example calls, example answers and errors of each too
     - `finish` (string, optional): New last day, YYYY-MM-DD
     - `closed` (boolean, optional): true closes the sprint, false opens it again
   - Read-only: **false**
+  - Destructive: **true**
 - **taiga_wiki_create**
   - Title: Create a wiki page
   - Description: Creates a wiki page with a slug and its text (Markdown). The answer has its address. taiga_wiki_list lists it; a link in the side menu of the wiki is not made.
