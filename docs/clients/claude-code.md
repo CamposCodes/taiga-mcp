@@ -151,6 +151,12 @@ that second call, a client that has declared that it can put a question from a s
 you, and nothing is deleted without your yes there. Taiga keeps no trash, and a user story takes its tasks with
 it, so keep this tool off any allow list. See [docs/tools.md](../tools.md) and [docs/security.md](../security.md).
 
+The tools that delete (`taiga_items_delete`, `taiga_sprints_delete`, `taiga_wiki_delete`) and the one that sends a
+file of your machine (`taiga_attachments_add`) carry `_meta["anthropic/requiresUserInteraction"]: true`. With it,
+Claude Code shows its permission prompt on every call to them, even in `acceptEdits` and auto mode, and the prompt
+has no "don't ask again". How a session with nobody to answer, such as `claude -p`, treats these calls was not
+checked.
+
 ## Things the documentation says that matter here
 
 - **Trust.** "Verify you trust each server before connecting it. Servers that fetch external content can expose

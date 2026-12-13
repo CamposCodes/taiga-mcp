@@ -19,6 +19,21 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   `_meta["anthropic/requiresUserInteraction"]: true`, so Claude Code asks the user on every call, even in a mode
   that approves by itself. `taiga_sprints_update` is marked as destructive: it overwrites the name and the days.
 
+### Documentation
+
+- A Privacy Policy section in both READMEs: the server runs on your machine, talks only to `TAIGA_URL`, sends no
+  telemetry, and what the tools read goes to your client and to the model provider it uses.
+- Safe use for someone installing it: `npx taiga-mcp` is another package; run the `npx` command by hand to see why
+  the server did not start; two servers in the client, one to read and one to write; the token kept out of what
+  you commit (`${TAIGA_TOKEN}`, VS Code `inputs`); without elicitation the delete code does not replace the
+  approval of the client.
+
+### Repository
+
+- `SECURITY.md`, issue forms for a bug and a feature, and a pull request checklist.
+- `.github/workflows/release.yml`: a `v*` tag that matches `package.json` is tested, published to npm with
+  provenance (trusted publishing) and to the MCP Registry. The trusted publisher on npm is set up by the owner.
+
 ## 0.4.0 - 2026-10-13
 
 The server reads, writes and deletes wiki pages, and creates, changes and deletes sprints. 26 tools: 12 read, 11
