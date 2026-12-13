@@ -526,11 +526,12 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
   - Somente leitura: **false**
 - **taiga_wiki_create**
   - Título: Criar uma página da wiki
-  - Descrição: Cria uma página da wiki com um slug e o texto (Markdown). A resposta traz o endereço dela. taiga_wiki_list passa a listá-la; um link no menu lateral da wiki não é criado.
+  - Descrição: Cria uma página da wiki com um slug e o texto (Markdown), e um link para ela no menu lateral da wiki, onde as pessoas encontram as páginas. A resposta traz o endereço dela.
   - Parâmetros:
     - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
     - `slug` (string): Slug da página nova: letras, dígitos, traço e sublinhado (ex.: "release-notes")
     - `content` (string): Texto da página, Markdown
+    - `title` (string, opcional): Nome do link dela no menu lateral da wiki. O slug, quando omitido
   - Somente leitura: **false**
 - **taiga_wiki_update**
   - Título: Editar uma página da wiki
@@ -577,7 +578,7 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
   - Destrutiva: **true**
 - **taiga_wiki_delete**
   - Título: Excluir uma página da wiki
-  - Descrição: Exclui de vez uma página da wiki com os anexos dela: o Taiga não tem lixeira. São duas chamadas, como em taiga_items_delete: a primeira, sem confirm, não exclui nada, mostra a página e devolve um código; mostre isso ao usuário e, só depois de um sim, chame de novo com o código em confirm. Um cliente que consegue perguntar ao usuário é levado a perguntar nessa segunda chamada.
+  - Descrição: Exclui de vez uma página da wiki com os anexos dela e o link dela no menu lateral da wiki: o Taiga não tem lixeira. São duas chamadas, como em taiga_items_delete: a primeira, sem confirm, não exclui nada, mostra a página e devolve um código; mostre isso ao usuário e, só depois de um sim, chame de novo com o código em confirm. Um cliente que consegue perguntar ao usuário é levado a perguntar nessa segunda chamada.
   - Parâmetros:
     - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
     - `slug` (string): Slug da página da wiki, como taiga_wiki_list e taiga_search devolvem (ex.: "home")
@@ -708,7 +709,7 @@ O modelo de ameaças, o que o servidor alcança e como reportar uma falha: [docs
 - O pacote se chama `@campos-codes/taiga-r2da-mcp`, porque o nome `taiga-mcp` pertence a outro projeto no npm. Ele
   está publicado no npm, e ainda não no MCP Registry. O comando do servidor continua sendo `taiga-mcp`.
 - Fora do que existe hoje: épicos, linha do tempo, notificações, estatísticas, campos personalizados e os links
-  do menu lateral da wiki.
+  do menu lateral da wiki além do link de cada página criada ou excluída aqui.
 
 ## Desenvolvimento
 

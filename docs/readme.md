@@ -516,11 +516,12 @@ fails when the two differ. Example calls, example answers and errors of each too
   - Read-only: **false**
 - **taiga_wiki_create**
   - Title: Create a wiki page
-  - Description: Creates a wiki page with a slug and its text (Markdown). The answer has its address. taiga_wiki_list lists it; a link in the side menu of the wiki is not made.
+  - Description: Creates a wiki page with a slug and its text (Markdown), and a link to it in the side menu of the wiki, where people find the pages. The answer has its address.
   - Parameters:
     - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
     - `slug` (string): Slug of the new page: letters, digits, dash and underscore (e.g. "release-notes")
     - `content` (string): Text of the page, Markdown
+    - `title` (string, optional): Name of its link in the side menu of the wiki. The slug when left out
   - Read-only: **false**
 - **taiga_wiki_update**
   - Title: Edit a wiki page
@@ -567,7 +568,7 @@ fails when the two differ. Example calls, example answers and errors of each too
   - Destructive: **true**
 - **taiga_wiki_delete**
   - Title: Delete a wiki page
-  - Description: Deletes a wiki page with its attachments, for good: Taiga keeps no trash. It takes two calls, like taiga_items_delete: the first, without confirm, deletes nothing, shows the page and gives a code; show that to the user and, only after a yes, call again with the code in confirm. A client that can ask the user is made to ask on that second call.
+  - Description: Deletes a wiki page with its attachments and its link in the side menu of the wiki, for good: Taiga keeps no trash. It takes two calls, like taiga_items_delete: the first, without confirm, deletes nothing, shows the page and gives a code; show that to the user and, only after a yes, call again with the code in confirm. A client that can ask the user is made to ask on that second call.
   - Parameters:
     - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
     - `slug` (string): Slug of the wiki page, as taiga_wiki_list and taiga_search give it (e.g. "home")
@@ -695,8 +696,8 @@ The threat model, what the server can touch and how to report a vulnerability: [
 - The token is renewed by hand.
 - The package is named `@campos-codes/taiga-r2da-mcp`, because the name `taiga-mcp` belongs to another project on
   npm. It is published to npm, and not to the MCP Registry yet. The command of the server is still `taiga-mcp`.
-- Not covered: epics, timelines, notifications, statistics, custom fields and the links of the side menu of the
-  wiki.
+- Not covered: epics, timelines, notifications, statistics, custom fields, and the links of the side menu of the
+  wiki beyond the one of each page created or deleted here.
 
 ## Development
 

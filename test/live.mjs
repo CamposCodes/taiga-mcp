@@ -14,6 +14,8 @@ for (const name of ['TAIGA_URL', 'TAIGA_TOKEN', 'TAIGA_TEST_PROJECT']) assert.ok
 const slug = env.TAIGA_TEST_PROJECT
 const label = env.TAIGA_TEST_LABEL ?? '[MCP TEST]'
 const note = env.TAIGA_TEST_NOTE ?? 'Created by the automated test of the taiga-mcp server. Safe to delete.'
+const keep = (env.TAIGA_TEST_KEEP ?? process.env.TAIGA_TEST_KEEP) === '1'
+const KEPT = 'skipped: the test items are kept in the project'
 
 const child = spawn(process.execPath, [process.argv[2]], { env: { ...process.env, TAIGA_URL: env.TAIGA_URL, TAIGA_TOKEN: env.TAIGA_TOKEN, TAIGA_WRITE: '1', TAIGA_DELETE: '1' }, stdio: ['pipe', 'pipe', 'pipe'] })
 let buffer = ''
@@ -226,7 +228,8 @@ try {
     assert.match((await call(tool, { project: slug, ref, status: 'no such status 0000' })).error, /Unknown .* status "no such status 0000"\. Valid: /)
     assert.match((await call(tool, { project: slug, ref })).error, /Nothing to change/)
   })
-  const wikiSlug = `teste-mcp-${Date.now().toString(36)}`
+  const stamp = Date.now().toString(36)
+  const wikiSlug = `teste-mcp-${stamp}`
   await step('taiga_wiki_create, taiga_wiki_update and taiga_wiki_get create a page marked as a test and replace its text with the version read', async () => {
     if (!project.modules.wiki) return 'skipped: the project has no wiki module'
     const page = await write('add_wiki_page', 'taiga_wiki_create', { project: slug, slug: wikiSlug, content: `# ${label}\n\n${note}` })
@@ -241,7 +244,7 @@ try {
     assert.equal((await call('taiga_wiki_get', { project: slug, slug: wikiSlug })).content, text)
     assert.ok((await call('taiga_wiki_list', { project: slug })).pages.some((entry) => entry.slug === wikiSlug))
   })
-  const sprintName = `${label} Sprint`
+  const sprintName = keep ? `${label} Sprint ${stamp}` : `${label} Sprint`
   await step('taiga_sprints_create and taiga_sprints_update create a sprint marked as a test, move its days, close and reopen it, and take the test story in', async () => {
     const made = await write('add_milestone', 'taiga_sprints_create', { project: slug, name: sprintName, start: '2030-01-01', finish: '2030-01-14' })
     if (!made) return REFUSED
@@ -257,6 +260,7 @@ try {
     if (story) assert.equal((await call('taiga_userstories_update', { project: slug, ref: story.ref, sprint: sprintName })).sprint, sprintName)
   })
   await step('taiga_sprints_delete and taiga_wiki_delete show first, ask the user, and delete only with the code and the yes', async () => {
+    if (keep) return KEPT
     if (!mineWiki.size && !mineSprints.size) return 'skipped: no wiki page and no sprint was created'
     for (const [tool, key, name, kind] of [['taiga_sprints_delete', 'sprint', sprintName, 'sprint'], ['taiga_wiki_delete', 'slug', wikiSlug, 'wiki page']]) {
       if (!(kind === 'sprint' ? mineSprints : mineWiki).has(name)) continue
@@ -279,6 +283,7 @@ try {
     return refusals ? `${refusals} ${REFUSED}` : undefined
   })
   await step('taiga_items_delete shows first, asks the user, and deletes only with the code and the yes: every item of the test is removed', async () => {
+    if (keep) return KEPT
     if (!mine.size) return 'skipped: no item was created'
     let refusals = 0
     const order = [...mine].sort(([, a], [, b]) => (a === 'us') - (b === 'us'))
