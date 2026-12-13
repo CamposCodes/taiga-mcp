@@ -224,8 +224,8 @@ Example requests:
 - "Block #13: waiting for the customer."
 - "Attach /home/ana/error-login.png to task #13 and show the image in the description."
 
-What cannot be done through this server: setting the points of a user story, anything with epics, the links of
-the side menu of the wiki, and deleting an attachment, including one sent by mistake. Deleting a user story, a
+What cannot be done through this server: setting the points of a user story, anything with epics, a link of the
+side menu of the wiki that is not the one of a page created here, and deleting an attachment, including one sent by mistake. Deleting a user story, a
 task, an issue, a sprint or a wiki page needs `TAIGA_DELETE=1` as well: see
 [Delete an item](#delete-an-item-with-taiga_delete1).
 
@@ -251,8 +251,9 @@ Example requests:
 the whole text of one, with its `version`. With `TAIGA_WRITE=1`, `taiga_wiki_create` makes a page from a slug and
 a text, and `taiga_wiki_update` replaces the whole text of a page: like a description, it needs the `version`
 that `taiga_wiki_get` answered, and the complete new text. With `TAIGA_DELETE=1`, `taiga_wiki_delete` removes a
-page in two calls, as `taiga_items_delete` does. A page made here is listed by `taiga_wiki_list` and reachable by
-its address, but gets no link in the side menu of the wiki.
+page in two calls, as `taiga_items_delete` does. A page made here gets a link in the side menu of the wiki, named
+by `title` or by its slug, and a page deleted here takes its link with it. `taiga_wiki_get` says in `menu` which
+link leads to a page.
 
 Example requests:
 
@@ -468,8 +469,8 @@ can be a task with no user story, in the row of a sprint: `taiga_tasks_create` w
 - **Time limit.** A request to Taiga that takes more than 120 seconds is stopped, and the tool answers with an
   error.
 - **No undo.** The server has no tool that undoes an edit, and a deletion is for good: Taiga keeps no trash.
-- **Not covered.** Epics, timelines, notifications, statistics, custom fields and the links of the side menu of
-  the wiki.
+- **Not covered.** Epics, timelines, notifications, statistics, custom fields, and the links of the side menu of
+  the wiki beyond the one of each page created or deleted here.
 
 ## Troubleshooting
 

@@ -254,7 +254,8 @@ Its rules, enforced in `test/live.mjs` on every call:
 4. It **deletes what it created** at the end, when the role of the token may delete. Before the one irreversible
    call it checks once more that the subject of the item starts with the label. The test client says it can be
    asked, so the server puts its question to it: the test answers in the place of the user, and says yes only when
-   the question names an item with the label.
+   the question names an item with the label. With `TAIGA_TEST_KEEP=1` it deletes nothing: L18 and L19 are
+   skipped, the items stay in the project to be looked at, and the sprint gets a name of its own for each run.
 5. It **prints nothing that comes from Taiga**: only the title of each step. The details (the user, the
    permissions, the counts, the numbers of the items left behind) go to `docs/internal/live-test.json`, which git
    ignores.
@@ -268,6 +269,8 @@ TAIGA_TEST_PROJECT=my-project
 # Optional: how the test items are marked. These are the defaults.
 # TAIGA_TEST_LABEL=[MCP TEST]
 # TAIGA_TEST_NOTE=Created by the automated test of the taiga-mcp server. Safe to delete.
+# Optional: leave the test items in the project instead of deleting them at the end.
+# TAIGA_TEST_KEEP=1
 ```
 
 ```bash

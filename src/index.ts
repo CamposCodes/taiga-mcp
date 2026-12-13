@@ -301,9 +301,16 @@ const ASK = "Do not work around this on your own: tell the user what was refused
 const can = (p: any, permission: string) => !Array.isArray(p.my_permissions) || p.my_permissions.includes(permission);
 
 type Action = "add" | "modify" | "delete";
-type Thing = Kind | "wiki" | "sprint";
-const PERMISSION: Record<Thing, string> = { us: "us", task: "task", issue: "issue", wiki: "wiki_page", sprint: "milestone" };
-const A: Record<Thing, string> = { us: "a user story", task: "a task", issue: "an issue", wiki: "a wiki page", sprint: "a sprint" };
+type Thing = Kind | "wiki" | "wikiLink" | "sprint";
+const PERMISSION: Record<Thing, string> = { us: "us", task: "task", issue: "issue", wiki: "wiki_page", wikiLink: "wiki_link", sprint: "milestone" };
+const A: Record<Thing, string> = {
+  us: "a user story",
+  task: "a task",
+  issue: "an issue",
+  wiki: "a wiki page",
+  wikiLink: "a link in the side menu of the wiki",
+  sprint: "a sprint",
+};
 
 function alternatives(action: Action, kind: Kind): [string, string][] {
   const edit = `taiga_${KINDS[kind].path}_update`;
@@ -335,7 +342,7 @@ function allow(p: any, action: Action, thing: Thing): void {
     return;
   }
   const verb = { add: "create", modify: "change", delete: "delete" }[action];
-  const options = (thing === "wiki" || thing === "sprint" ? [] : alternatives(action, thing))
+  const options = (thing in KINDS ? alternatives(action, thing as Kind) : [])
     .filter(([needed]) => can(p, needed))
     .map(([, what]) => what)
     .concat("ask a project admin to do it, or to give your role this permission");
@@ -475,6 +482,10 @@ const written = (client: TaigaClient, p: any, kind: Kind, item: any) => ({
 });
 
 const wikiSlug = z.string().min(1).describe('Slug of the wiki page, as taiga_wiki_list and taiga_search give it (e.g. "home")');
+const menuTitle = text.describe(
+    "Title of the link to the page in the side menu of the wiki. null: it has none, and people reach it only by its " +
+      "address. Left out when the role may not see the links",
+  );
 const wikiShape = z.object({
   slug: z.string(),
   content: z.string().describe("The whole text of the page, Markdown"),
@@ -483,8 +494,9 @@ const wikiShape = z.object({
   modifiedAt: text,
   modifiedBy: text.describe("Username"),
   url: z.string().describe("Where a person sees the page"),
+  menu: menuTitle,
 });
-const wikiPage = (client: TaigaClient, p: any, page: any) => ({
+const wikiPage = (client: TaigaClient, p: any, page: any, links: any[] | undefined) => ({
   slug: page.slug,
   content: page.content,
   version: page.version,
@@ -492,6 +504,7 @@ const wikiPage = (client: TaigaClient, p: any, page: any) => ({
   modifiedAt: page.modified_date,
   modifiedBy: who(p, page.last_modifier),
   url: `${client.site}/project/${p.slug}/wiki/${page.slug}`,
+  ...(links ? { menu: links[0]?.title ?? null } : {}),
 });
 
 const sprintName = z.string().min(1).describe("Name, slug or id of the sprint, as taiga_sprints_list and taiga_projects_get give it");
@@ -536,6 +549,14 @@ async function wikiBySlug(client: TaigaClient, p: any, slug: string): Promise<an
     }
     throw error;
   }
+}
+
+async function linksOf(client: TaigaClient, p: any, slug: string): Promise<any[] | undefined> {
+  if (!can(p, "view_wiki_links")) {
+    return undefined;
+  }
+  const links: any[] = await client.get("/wiki-links", { project: p.id });
+  return links.filter((link) => link.href === slug);
 }
 
 let folder: string | undefined;
@@ -914,7 +935,8 @@ function registerTools(server: McpServer, client: TaigaClient) {
     ({ project, slug }) =>
       run(async () => {
         const p = await loadProject(client, project);
-        return wikiPage(client, p, await wikiBySlug(client, p, slug));
+        const page = await wikiBySlug(client, p, slug);
+        return wikiPage(client, p, page, await linksOf(client, p, page.slug));
       }),
   );
 
@@ -1277,8 +1299,8 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
     {
       title: "Create a wiki page",
       description:
-        "Creates a wiki page with a slug and its text (Markdown). The answer has its address. taiga_wiki_list lists it; " +
-        "a link in the side menu of the wiki is not made.",
+        "Creates a wiki page with a slug and its text (Markdown), and a link to it in the side menu of the wiki, where " +
+        "people find the pages. The answer has its address.",
       inputSchema: z.strictObject({
         project,
         slug: z
@@ -1287,15 +1309,30 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
           .regex(/^[\p{L}\p{N}_-]+$/u)
           .describe('Slug of the new page: letters, digits, dash and underscore (e.g. "release-notes")'),
         content: z.string().describe("Text of the page, Markdown"),
+        title: z.string().min(1).optional().describe("Name of its link in the side menu of the wiki. The slug when left out"),
       }),
       outputSchema: wikiShape,
       annotations: WRITE,
     },
-    ({ project, slug, content }) =>
+    ({ project, slug, content, title }) =>
       run(async () => {
         const p = await loadProject(client, project);
         allow(p, "add", "wiki");
-        return wikiPage(client, p, await client.send("POST", "/wiki", { project: p.id, slug, content }));
+        allow(p, "add", "wikiLink");
+        const page = await client.send("POST", "/wiki", { project: p.id, slug, content });
+        const links = (await linksOf(client, p, slug)) ?? [];
+        if (!links.length) {
+          try {
+            links.push(await client.send("POST", "/wiki-links", { project: p.id, title: title ?? slug, href: slug }));
+          } catch (error) {
+            throw new Error(
+              `The wiki page "${slug}" was created (${wikiPage(client, p, page, undefined).url}), but not its link in ` +
+                `the side menu of the wiki: ${error instanceof Error ? error.message : error}. Tell the user, who can ` +
+                "add the link in Taiga. Do not create the page again.",
+            );
+          }
+        }
+        return wikiPage(client, p, page, links);
       }),
   );
 
@@ -1326,7 +1363,8 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
               "taiga_wiki_get, look at what changed and send the edit with the version it gives.",
           );
         }
-        return wikiPage(client, p, await client.send("PATCH", `/wiki/${page.id}`, { content, version }));
+        const edited = await client.send("PATCH", `/wiki/${page.id}`, { content, version });
+        return wikiPage(client, p, edited, await linksOf(client, p, slug));
       }),
   );
 
@@ -1458,14 +1496,15 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
     {
       title: "Delete a wiki page",
       description:
-        "Deletes a wiki page with its attachments, for good: Taiga keeps no trash. It takes two calls, like " +
+        "Deletes a wiki page with its attachments and its link in the side menu of the wiki, for good: Taiga keeps no " +
+        "trash. It takes two calls, like " +
         "taiga_items_delete: the first, without confirm, deletes nothing, shows the page and gives a code; show that to " +
         "the user and, only after a yes, call again with the code in confirm. A client that can ask the user is made " +
         "to ask on that second call.",
       inputSchema: z.strictObject({ project, slug: wikiSlug, confirm: confirmCode }),
       outputSchema: z.object({
         deleted: z.boolean(),
-        page: z.object({ slug: z.string(), characters: z.number(), version: count, modifiedAt: text, modifiedBy: text }),
+        page: z.object({ slug: z.string(), characters: z.number(), version: count, modifiedAt: text, modifiedBy: text, menu: menuTitle }),
         confirm: z.string().optional().describe("The code that deletes this page, to be sent only after the user said yes"),
         next: z.string().optional().describe("What to do before calling again"),
       }),
@@ -1477,13 +1516,22 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
         const p = await loadProject(client, project);
         allow(p, "delete", "wiki");
         const page = await wikiBySlug(client, p, slug);
+        const links = await linksOf(client, p, page.slug);
+        if (links?.length) {
+          allow(p, "delete", "wikiLink");
+        }
         return deletion(server, ctx, confirm, {
-          state: `${p.id}/wiki/${page.id}/v${page.version}`,
-          shown: { page: { slug: page.slug, characters: page.content.length, version: page.version, modifiedAt: page.modified_date, modifiedBy: who(p, page.last_modifier) } },
+          state: `${p.id}/wiki/${page.id}/v${page.version}/${(links ?? []).map((link) => link.id).join(",")}`,
+          shown: { page: { slug: page.slug, characters: page.content.length, version: page.version, modifiedAt: page.modified_date, modifiedBy: who(p, page.last_modifier), ...(links ? { menu: links[0]?.title ?? null } : {}) } },
           what: `wiki page "${clip(oneLine(slug), 200)}" of ${p.slug}`,
-          withIt: "",
+          withIt: links?.length ? ", with its link in the side menu of the wiki" : "",
           log: `wiki page ${slug} in ${p.slug}`,
-          erase: () => client.send("DELETE", `/wiki/${page.id}`),
+          erase: async () => {
+            await client.send("DELETE", `/wiki/${page.id}`);
+            for (const link of links ?? []) {
+              await client.send("DELETE", `/wiki-links/${link.id}`);
+            }
+          },
         });
       }),
   );

@@ -7,7 +7,7 @@ import { basename, dirname, join, posix } from 'node:path'
 
 const seen = []
 const KINDS = ['us', 'task', 'issue']
-const ALL = ['view_project', 'view_us', 'view_tasks', 'view_issues', ...KINDS.flatMap((k) => [`add_${k}`, `modify_${k}`, `comment_${k}`, `delete_${k}`]), 'view_wiki_pages', 'add_wiki_page', 'modify_wiki_page', 'delete_wiki_page', 'view_milestones', 'add_milestone', 'modify_milestone', 'delete_milestone']
+const ALL = ['view_project', 'view_us', 'view_tasks', 'view_issues', ...KINDS.flatMap((k) => [`add_${k}`, `modify_${k}`, `comment_${k}`, `delete_${k}`]), 'view_wiki_pages', 'add_wiki_page', 'modify_wiki_page', 'delete_wiki_page', 'view_wiki_links', 'add_wiki_link', 'delete_wiki_link', 'view_milestones', 'add_milestone', 'modify_milestone', 'delete_milestone']
 const project = {
   id: 32, slug: 'my-project', name: 'My Project', description: 'Example project', is_private: true, my_permissions: ALL,
   is_backlog_activated: true, is_kanban_activated: false, is_issues_activated: true, is_wiki_activated: true,
@@ -89,6 +89,9 @@ const routes = {
   'POST /wiki': (sent) => (sent.slug === 'home' ? answer(400, { __all__: ['Wiki page with this Project and Slug already exists.'] }) : { id: 703, project: sent.project, slug: sent.slug, content: sent.content, version: 1, owner: 9, last_modifier: 9, created_date: '2026-10-10T12:00:00Z', modified_date: '2026-10-10T12:00:00Z' }),
   'PATCH /wiki/701': (sent) => (sent.version === wiki[701].version ? { ...wiki[701], content: sent.content, version: sent.version + 1 } : answer(400, { version: ['The version parameter is not valid'] })),
   'DELETE /wiki/701': () => answer(204, ''),
+  'GET /wiki-links': (q) => (q.get('project') === '32' ? [{ id: 801, project: 32, title: 'Início', href: 'home', order: 1 }, { id: 802, project: 32, title: 'Fora', href: 'fora', order: 2 }] : []),
+  'POST /wiki-links': (sent) => (sent.href === 'sem-link' ? answer(400, { href: ['This field is wrong.'] }) : { id: 803, ...sent, order: 3 }),
+  'DELETE /wiki-links/801': () => answer(204, ''),
   'POST /userstories': (sent) => ({ ...us, id: 101, ref: 16, subject: sent.subject }),
   'PATCH /userstories/100': () => ({ ...us, version: version.us + 1 }),
   'POST /tasks': (sent) => (sent.subject === 'boom' ? answer(400, { subject: ['This field is wrong.'] }) : { ...task, id: 201, ref: 15, subject: sent.subject }),
@@ -395,8 +398,8 @@ await scenario('taiga_search finds items and wiki pages', async () => {
 await scenario('taiga_wiki_list and taiga_wiki_get read the wiki pages of a project', async () => {
   assert.deepEqual(await s.call('taiga_wiki_list', { project: 'my-project' }), { pages: [{ slug: 'home', modifiedAt: '2026-10-09T15:30:00Z', modifiedBy: 'ana', characters: 15 }, { slug: 'guia', modifiedAt: '2026-10-02T12:00:00Z', modifiedBy: 'user 77', characters: 100 }] })
   assert.deepEqual(seen.at(-1).query, { project: '32' })
-  assert.deepEqual(await s.call('taiga_wiki_get', { project: 'my-project', slug: 'home' }), { slug: 'home', content: '# Início\n\nTexto', version: 2, createdAt: '2026-10-01T12:00:00Z', modifiedAt: '2026-10-09T15:30:00Z', modifiedBy: 'ana', url: `${base}/project/my-project/wiki/home` })
-  assert.deepEqual(seen.at(-1).query, { project: '32', slug: 'home' })
+  assert.deepEqual(await s.call('taiga_wiki_get', { project: 'my-project', slug: 'home' }), { slug: 'home', content: '# Início\n\nTexto', version: 2, createdAt: '2026-10-01T12:00:00Z', modifiedAt: '2026-10-09T15:30:00Z', modifiedBy: 'ana', url: `${base}/project/my-project/wiki/home`, menu: 'Início' })
+  assert.deepEqual(seen.slice(-2).map((r) => [r.path, r.query]), [['/api/v1/wiki/by_slug', { project: '32', slug: 'home' }], ['/api/v1/wiki-links', { project: '32' }]])
   assert.match((await s.call('taiga_wiki_get', { project: 'my-project', slug: 'nope' })).error, /^Unknown wiki page "nope" in my-project: taiga_wiki_list gives the slugs\.$/)
   assert.match((await s.call('taiga_wiki_get', { project: 'my-project', slug: 'secreta' })).error, /^Taiga refused GET \/wiki\/by_slug: the current user does not have the permission for it\./)
   assert.deepEqual(await s.call('taiga_wiki_list', { project: 'locked-project' }), { pages: [{ slug: 'solta', modifiedAt: '2026-10-03T12:00:00Z', modifiedBy: null, characters: 0 }] })
@@ -570,7 +573,7 @@ await scenario('A refusal for an old version does not give the current version, 
   assert.equal(seen.at(-1).body.version, 7)
   assert.equal(editedTask.version, 8)
   const editedPage = await w.call('taiga_wiki_update', { project: 'my-project', slug: 'home', content: 'outro', version: page.version })
-  assert.equal(seen.at(-1).body.version, 2)
+  assert.equal(seen.findLast((r) => r.method === 'PATCH').body.version, 2)
   assert.equal(editedPage.version, 3)
 })
 await scenario('taiga_issues_create and taiga_issues_update take type, severity and priority by name', async () => {
@@ -597,10 +600,13 @@ await scenario('What Taiga refuses in a write comes back with the fields at faul
 })
 await scenario('taiga_wiki_create and taiga_wiki_update create a page and replace its text with the version that was read', async () => {
   const before = seen.length
-  const page = await w.call('taiga_wiki_create', { project: 'my-project', slug: 'notas', content: '# Notas' })
-  assert.equal(`${seen.at(-1).method} ${seen.at(-1).path}`, 'POST /api/v1/wiki')
-  assert.deepEqual(seen.at(-1).body, { project: 32, slug: 'notas', content: '# Notas' })
-  assert.deepEqual([page.slug, page.version, page.content, page.modifiedBy, page.url], ['notas', 1, '# Notas', 'ana', `${base}/project/my-project/wiki/notas`])
+  const page = await w.call('taiga_wiki_create', { project: 'my-project', slug: 'notas', content: '# Notas', title: 'Notas da equipe' })
+  assert.deepEqual(sent(before).map((r) => [`${r.method} ${r.path}`, r.body]), [['POST /api/v1/wiki', { project: 32, slug: 'notas', content: '# Notas' }], ['POST /api/v1/wiki-links', { project: 32, title: 'Notas da equipe', href: 'notas' }]])
+  assert.deepEqual([page.slug, page.version, page.content, page.modifiedBy, page.url, page.menu], ['notas', 1, '# Notas', 'ana', `${base}/project/my-project/wiki/notas`, 'Notas da equipe'])
+  assert.equal((await w.call('taiga_wiki_create', { project: 'my-project', slug: 'fora', content: 'x' })).menu, 'Fora')
+  assert.equal(sent(before).at(-1).path, '/api/v1/wiki')
+  assert.equal((await w.call('taiga_wiki_create', { project: 'my-project', slug: 'outra', content: 'x' })).menu, 'outra')
+  assert.match((await w.call('taiga_wiki_create', { project: 'my-project', slug: 'sem-link', content: 'x' })).error, /^The wiki page "sem-link" was created \(http:\/\/127\.0\.0\.1:\d+\/project\/my-project\/wiki\/sem-link\), but not its link in the side menu of the wiki: 400 Bad Request on POST \/wiki-links: .*Do not create the page again\.$/)
   assert.match((await w.call('taiga_wiki_create', { project: 'my-project', slug: 'home', content: 'x' })).error, /already exists/)
   assert.match((await w.raw('taiga_wiki_create', { project: 'my-project', slug: 'a b', content: 'x' })).content[0].text, /slug: Invalid/)
   const sentSoFar = sent(before).length
@@ -608,9 +614,9 @@ await scenario('taiga_wiki_create and taiga_wiki_update create a page and replac
   assert.match((await w.call('taiga_wiki_update', { project: 'my-project', slug: 'nope', content: 'novo', version: 1 })).error, /^Unknown wiki page "nope" in my-project/)
   assert.equal(sent(before).length, sentSoFar)
   const edited = await w.call('taiga_wiki_update', { project: 'my-project', slug: 'home', content: 'novo', version: 2 })
-  assert.equal(`${seen.at(-1).method} ${seen.at(-1).path}`, 'PATCH /api/v1/wiki/701')
-  assert.deepEqual(seen.at(-1).body, { content: 'novo', version: 2 })
-  assert.deepEqual([edited.content, edited.version], ['novo', 3])
+  assert.equal(`${sent().at(-1).method} ${sent().at(-1).path}`, 'PATCH /api/v1/wiki/701')
+  assert.deepEqual(sent().at(-1).body, { content: 'novo', version: 2 })
+  assert.deepEqual([edited.content, edited.version, edited.menu], ['novo', 3, 'Início'])
 })
 await scenario('taiga_sprints_create and taiga_sprints_update create a sprint, change its days and close it', async () => {
   const before = seen.length
@@ -816,14 +822,14 @@ await scenario('With the code of the first call the item is deleted, whatever it
 await scenario('taiga_wiki_delete shows the page first and deletes it only with the code', async () => {
   const before = seen.length
   const shown = await d.call('taiga_wiki_delete', { project: 'my-project', slug: 'home' })
-  assert.deepEqual([shown.deleted, shown.page, shown.next.startsWith('Nothing was deleted.')], [false, { slug: 'home', characters: 15, version: 2, modifiedAt: '2026-10-09T15:30:00Z', modifiedBy: 'ana' }, true])
+  assert.deepEqual([shown.deleted, shown.page, shown.next.startsWith('Nothing was deleted.')], [false, { slug: 'home', characters: 15, version: 2, modifiedAt: '2026-10-09T15:30:00Z', modifiedBy: 'ana', menu: 'Início' }, true])
   assert.match(shown.confirm, CODE)
   assert.equal((await d.call('taiga_wiki_delete', { project: 'my-project', slug: 'home', confirm: 'nope' })).deleted, false)
   assert.equal((await d.call('taiga_wiki_delete', { project: 'my-project', slug: 'home', confirm: shown.confirm })).deleted, false)
   assert.deepEqual(sent(before), [])
   const again = await d.call('taiga_wiki_delete', { project: 'my-project', slug: 'home' })
   assert.equal((await d.call('taiga_wiki_delete', { project: 'my-project', slug: 'home', confirm: again.confirm })).deleted, true)
-  assert.deepEqual([seen.at(-1).method, seen.at(-1).path], ['DELETE', '/api/v1/wiki/701'])
+  assert.deepEqual(sent(before).map((r) => `${r.method} ${r.path}`), ['DELETE /api/v1/wiki/701', 'DELETE /api/v1/wiki-links/801'])
   assert.match((await d.call('taiga_wiki_delete', { project: 'locked-project', slug: 'home' })).error, /permission to delete a wiki page in locked-project: your role lacks the Taiga permission delete_wiki_page/)
 })
 await scenario('taiga_sprints_delete shows the sprint and its user stories first and deletes it only with the code', async () => {
