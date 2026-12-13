@@ -548,6 +548,7 @@ const wikiPage = (client: TaigaClient, p: any, page: any, links: any[] | undefin
   url: `${client.site}/project/${p.slug}/wiki/${page.slug}`,
   ...(links ? { menu: links[0]?.title ?? null } : {}),
 });
+const failureText = (error: unknown) => (error instanceof Error ? error.message : String(error)).replace(/ Nothing was changed\..*$/s, "").replace(/\.$/, "");
 
 const sprintName = z.string().min(1).describe("Name, slug or id of the sprint, as taiga_sprints_list and taiga_projects_get give it");
 const day = () => z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -1362,26 +1363,42 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
         content: z.string().describe("Text of the page, Markdown"),
         title: z.string().min(1).optional().describe("Name of its link in the side menu of the wiki. The slug when left out"),
       }),
-      outputSchema: wikiShape,
+      outputSchema: wikiShape.extend({
+        warning: z
+          .string()
+          .optional()
+          .describe("Present when the page was created but no link to it was put in the side menu of the wiki: why, and what to tell the user"),
+      }),
       annotations: WRITE,
     },
     ({ project, slug, content, title }) =>
       run(async () => {
         const p = await loadProject(client, project);
         allow(p, "add", "wiki");
-        allow(p, "add", "wikiLink");
+        const mayAddLink = can(p, "add_wiki_link");
         const page = await client.send("POST", "/wiki", { project: p.id, slug, content });
         const links = (await linksOf(client, p, slug)) ?? [];
-        if (!links.length) {
-          try {
-            links.push(await client.send("POST", "/wiki-links", { project: p.id, title: title ?? slug, href: slug }));
-          } catch (error) {
-            throw new Error(
-              `The wiki page "${slug}" was created (${wikiPage(client, p, page, undefined).url}), but not its link in ` +
-                `the side menu of the wiki: ${error instanceof Error ? error.message : error}. Tell the user, who can ` +
-                "add the link in Taiga. Do not create the page again.",
-            );
-          }
+        if (links.length) {
+          return wikiPage(client, p, page, links);
+        }
+        const created = wikiPage(client, p, page, []);
+        const unlinked = (why: string) => {
+          trail(`wiki page ${slug} in ${p.slug} created without a link in the side menu of the wiki: ${clip(why, 300)}`);
+          return {
+            ...created,
+            warning:
+              `The wiki page "${slug}" was created, but no link to it was put in the side menu of the wiki: ${why}. ` +
+              `People reach the page only by its address (${created.url}) until the link is added in the side menu ` +
+              "of the wiki in Taiga, which takes the permission add_wiki_link. Tell the user. Do not create the page again.",
+          };
+        };
+        if (!mayAddLink && title === undefined) {
+          return unlinked("your role lacks the Taiga permission add_wiki_link");
+        }
+        try {
+          links.push(await client.send("POST", "/wiki-links", { project: p.id, title: title ?? slug, href: slug }));
+        } catch (error) {
+          return unlinked(failureText(error));
         }
         return wikiPage(client, p, page, links);
       }),
@@ -1578,9 +1595,43 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
           withIt: links?.length ? ", with its link in the side menu of the wiki" : "",
           log: `wiki page ${slug} in ${p.slug}`,
           erase: async () => {
-            await client.send("DELETE", `/wiki/${page.id}`);
+            const address = wikiPage(client, p, page, undefined).url;
+            const deletedLinks: string[] = [];
+            const deletedText = () =>
+              `${deletedLinks.length === 1 ? "link" : "links"} ${deletedLinks.map((title) => `"${title}"`).join(", ")} ` +
+              `${deletedLinks.length === 1 ? "was" : "were"} deleted`;
             for (const link of links ?? []) {
-              await client.send("DELETE", `/wiki-links/${link.id}`);
+              try {
+                await client.send("DELETE", `/wiki-links/${link.id}`);
+              } catch (error) {
+                trail(
+                  `deletion of wiki page ${slug} in ${p.slug} stopped: its link "${link.title}" (${link.id}) was not ` +
+                    `deleted, so the page was kept${deletedLinks.length ? `; before that its ${deletedText()}` : ""}`,
+                );
+                throw new Error(
+                  `The wiki page "${slug}" was not deleted: its link "${link.title}" in the side menu of the wiki ` +
+                    `could not be deleted first: ${failureText(error)}. ` +
+                    (deletedLinks.length ? `Before that its ${deletedText()}. ` : "") +
+                    `The page was kept (${address}) so that the menu does not point to a page that is gone. Tell the ` +
+                    "user; calling taiga_wiki_delete again, with a new code, tries once more.",
+                );
+              }
+              deletedLinks.push(link.title);
+            }
+            try {
+              await client.send("DELETE", `/wiki/${page.id}`);
+            } catch (error) {
+              if (!deletedLinks.length) {
+                throw error;
+              }
+              trail(`deletion of wiki page ${slug} in ${p.slug} failed after its ${deletedText()}: the page may still be there`);
+              throw new Error(
+                `The ${deletedText()} from the side menu of the wiki, but deleting the wiki page "${slug}" failed: ` +
+                  `${failureText(error)}. The page may still be there (${address}), with no link to it in the menu: ` +
+                  "taiga_wiki_get with its slug tells. Tell the user; calling taiga_wiki_delete again, with a new " +
+                  "code, deletes the page, or the link can be added back in the side menu of the wiki in Taiga to " +
+                  "keep it.",
+              );
             }
           },
         });

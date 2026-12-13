@@ -19,6 +19,14 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   `_meta["anthropic/requiresUserInteraction"]: true`, so Claude Code asks the user on every call, even in a mode
   that approves by itself. `taiga_sprints_update` is marked as destructive: it overwrites the name and the days.
 
+### Added
+
+- The side menu of the wiki: `taiga_wiki_create` puts a link to the new page there (`title`, the slug when left
+  out), `taiga_wiki_get` gives its name as `menu`, and `taiga_wiki_delete` removes the link with the page. A role
+  without `add_wiki_link` still creates the page, with `menu: null` and a `warning` that says why. A deletion
+  removes the link first and the page last, so a failure never leaves a link to a page that is gone, and the error
+  says which part was done.
+
 ### Fixed
 
 - Lists the server reads for itself come whole: the wiki pages and their side menu links, which Taiga cut at 30,

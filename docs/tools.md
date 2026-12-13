@@ -1086,11 +1086,35 @@ The server sends `POST /wiki` with `{ "project": 32, "slug": "notas", "content":
 not link by itself is reached only by its address, so the link is part of the creation. When a link to that slug
 is in the menu already, as one left by a page deleted in Taiga, it is kept and no other is made.
 
+When the page is created but its link is not, the page stays, `menu` is `null` and the answer carries `warning`;
+it is not an error, so the page is not created again. A role without `add_wiki_link` (`add_wiki_page` is enough
+for the page) gets the page and no link: without `title` the server does not try the link at all; with `title` it
+sends `POST /wiki-links` and Taiga decides. A link that Taiga refuses or that fails gives the same answer, with what
+Taiga said:
+
+```json
+{
+  "slug": "notas",
+  "content": "# Notas",
+  "version": 1,
+  "createdAt": "2026-10-10T12:00:00Z",
+  "modifiedAt": "2026-10-10T12:00:00Z",
+  "modifiedBy": "ana",
+  "url": "https://taiga.example.com/project/my-project/wiki/notas",
+  "menu": null,
+  "warning": "The wiki page \"notas\" was created, but no link to it was put in the side menu of the wiki: your role lacks the Taiga permission add_wiki_link. People reach the page only by its address (https://taiga.example.com/project/my-project/wiki/notas) until the link is added in the side menu of the wiki in Taiga, which takes the permission add_wiki_link. Tell the user. Do not create the page again."
+}
+```
+
+After a failed `POST /wiki-links` the reason in `warning` is what Taiga said instead, as
+`400 Bad Request on POST /wiki-links: {"href":["This field is wrong."]}` or
+`Taiga refused POST /wiki-links: the current user does not have the permission for it`. Each such answer also
+leaves a line on stderr: `wiki page <slug> in <project> created without a link in the side menu of the wiki: <reason>`.
+
 Errors:
 
-- `You do not have permission to create <a wiki page or a link in the side menu of the wiki> in <project>: your role lacks the Taiga permission <add_wiki_page or add_wiki_link>. Nothing was done. What your role allows here instead: (1) ask a project admin to do it, or to give your role this permission. Do not work around this on your own: tell the user what was refused, offer the alternatives and wait for the choice.`
-  Both are checked before anything is sent.
-- `The wiki page "notas" was created (https://taiga.example.com/project/my-project/wiki/notas), but not its link in the side menu of the wiki: <what Taiga said>. Tell the user, who can add the link in Taiga. Do not create the page again.`
+- `You do not have permission to create a wiki page in <project>: your role lacks the Taiga permission add_wiki_page. Nothing was done. What your role allows here instead: (1) ask a project admin to do it, or to give your role this permission. Do not work around this on your own: tell the user what was refused, offer the alternatives and wait for the choice.`
+  It is checked before anything is sent.
 - `400 Bad Request on POST /wiki: {"__all__":["Wiki page with this Project and Slug already exists."]}`, when a
   page with that slug exists.
 - An argument that is not a slug is refused before the tool runs: `slug: Invalid string: must match pattern ...`
@@ -1324,13 +1348,23 @@ The first call, without `confirm`:
 }
 ```
 
-The second call, with the code, sends `DELETE /wiki/701`, then `DELETE /wiki-links/801` for the link of the page
-in the menu, and answers `{ "deleted": true, "page": { ... } }`. The page goes first: should the link fail, it is
-left pointing at a page that is gone, which Taiga shows, rather than a page no menu leads to. The code is random,
+The second call, with the code, sends `DELETE /wiki-links/801` for the link of the page in the menu, then
+`DELETE /wiki/701`, and answers `{ "deleted": true, "page": { ... } }`. The link goes first: should it fail, the
+page is kept, whole and in the menu, and calling again finishes the job; should the page fail after its link, it is
+left with no link, which taiga_wiki_delete can still delete and taiga_wiki_list still lists. The other order would
+leave, on a failed link, a link to a page that is gone, which no tool of this server can delete. The code is random,
 good once, for ten minutes and only for that page at that version, with those links; the question put to the user
 through a client that can ask names the link too, and what a no does is the same as in `taiga_items_delete`.
 
 Errors:
 
 - `Unknown wiki page "nope" in my-project: taiga_wiki_list gives the slugs.`
+- `The wiki page "home" was not deleted: its link "Início" in the side menu of the wiki could not be deleted first: <what Taiga said>. The page was kept (https://taiga.example.com/project/my-project/wiki/home) so that the menu does not point to a page that is gone. Tell the user; calling taiga_wiki_delete again, with a new code, tries once more.`
+  With more than one link to the page, the links already deleted are named after what Taiga said:
+  `Before that its link "<title>" was deleted.` The line on stderr is
+  `deletion of wiki page home in my-project stopped: its link "Início" (801) was not deleted, so the page was kept`.
+- `The link "Início" was deleted from the side menu of the wiki, but deleting the wiki page "home" failed: <what Taiga said>. The page may still be there (https://taiga.example.com/project/my-project/wiki/home), with no link to it in the menu: taiga_wiki_get with its slug tells. Tell the user; calling taiga_wiki_delete again, with a new code, deletes the page, or the link can be added back in the side menu of the wiki in Taiga to keep it.`
+  The line on stderr is
+  `deletion of wiki page home in my-project failed after its link "Início" was deleted: the page may still be there`.
+  A page with no link that fails to be deleted gives what Taiga said, as any other deletion.
 - `You do not have permission to delete <a wiki page or a link in the side menu of the wiki> in <project>: your role lacks the Taiga permission <delete_wiki_page or delete_wiki_link>. Nothing was done. What your role allows here instead: (1) ask a project admin to do it, or to give your role this permission. Do not work around this on your own: tell the user what was refused, offer the alternatives and wait for the choice.`

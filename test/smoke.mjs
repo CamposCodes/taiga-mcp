@@ -40,6 +40,7 @@ const bigHistory = Array.from({ length: 1001 }, (_, n) => ({ created_at: '2026-1
 const bigAttachments = Array.from({ length: 2500 }, (_, n) => ({ id: 20000 + n, name: `anexo-${n + 1}.txt`, size: 1, url: 'http://127.0.0.1/media/notas.txt', description: '', is_deprecated: false, created_date: '2026-10-01T12:00:00Z' }))
 let ignoreDisablePagination = false
 let sprintStories = 1
+let wikiDeleteFailure
 
 const media = {
   '/media/tela.png': Buffer.from([0x89, 0x50, 0x4e, 0x47]),
@@ -97,12 +98,12 @@ const routes = {
   'GET /wiki/by_slug': (q) => (q.get('slug') === 'secreta' ? answer(403, { _error_message: 'You do not have permission to perform this action.' }) : Object.values(wiki).find((page) => String(page.project) === q.get('project') && page.slug === q.get('slug')) ?? answer(404, { _error_message: 'No WikiPage matches the given query.' })),
   'POST /wiki': (sent) => (sent.slug === 'home' ? answer(400, { __all__: ['Wiki page with this Project and Slug already exists.'] }) : { id: 703, project: sent.project, slug: sent.slug, content: sent.content, version: 1, owner: 9, last_modifier: 9, created_date: '2026-10-10T12:00:00Z', modified_date: '2026-10-10T12:00:00Z' }),
   'PATCH /wiki/701': (sent) => (sent.version === wiki[701].version ? { ...wiki[701], content: sent.content, version: sent.version + 1 } : answer(400, { version: ['The version parameter is not valid'] })),
-  'DELETE /wiki/701': () => answer(204, ''),
+  'DELETE /wiki/701': () => answer(wikiDeleteFailure === 'page' ? 500 : 204, ''),
   'DELETE /wiki/9031': () => answer(204, ''),
   'DELETE /wiki-links/9531': () => answer(204, ''),
   'GET /wiki-links': (q) => (q.get('project') === '35' ? bigLinks : q.get('project') === '32' ? [{ id: 801, project: 32, title: 'Início', href: 'home', order: 1 }, { id: 802, project: 32, title: 'Fora', href: 'fora', order: 2 }] : []),
-  'POST /wiki-links': (sent) => (sent.href === 'sem-link' ? answer(400, { href: ['This field is wrong.'] }) : { id: 803, ...sent, order: 3 }),
-  'DELETE /wiki-links/801': () => answer(204, ''),
+  'POST /wiki-links': (sent) => (sent.href === 'sem-link' ? answer(400, { href: ['This field is wrong.'] }) : sent.project === 32 && !project.my_permissions.includes('add_wiki_link') ? answer(403, { _error_message: 'You do not have permission to perform this action.' }) : { id: 803, ...sent, order: 3 }),
+  'DELETE /wiki-links/801': () => answer(wikiDeleteFailure === 'link' ? 500 : 204, ''),
   'POST /userstories': (sent) => ({ ...us, id: 101, ref: 16, subject: sent.subject }),
   'PATCH /userstories/100': () => ({ ...us, version: version.us + 1 }),
   'POST /tasks': (sent) => (sent.subject === 'boom' ? answer(400, { subject: ['This field is wrong.'] }) : { ...task, id: 201, ref: 15, subject: sent.subject }),
@@ -644,7 +645,10 @@ await scenario('taiga_wiki_create and taiga_wiki_update create a page and replac
   assert.equal((await w.call('taiga_wiki_create', { project: 'my-project', slug: 'fora', content: 'x' })).menu, 'Fora')
   assert.equal(sent(before).at(-1).path, '/api/v1/wiki')
   assert.equal((await w.call('taiga_wiki_create', { project: 'my-project', slug: 'outra', content: 'x' })).menu, 'outra')
-  assert.match((await w.call('taiga_wiki_create', { project: 'my-project', slug: 'sem-link', content: 'x' })).error, /^The wiki page "sem-link" was created \(http:\/\/127\.0\.0\.1:\d+\/project\/my-project\/wiki\/sem-link\), but not its link in the side menu of the wiki: 400 Bad Request on POST \/wiki-links: .*Do not create the page again\.$/)
+  const unlinked = await w.call('taiga_wiki_create', { project: 'my-project', slug: 'sem-link', content: 'x' })
+  assert.deepEqual([unlinked.slug, unlinked.menu], ['sem-link', null])
+  assert.match(unlinked.warning, /^The wiki page "sem-link" was created, but no link to it was put in the side menu of the wiki: 400 Bad Request on POST \/wiki-links: \{"href":\["This field is wrong\."\]\}\. People reach the page only by its address \(http:\/\/127\.0\.0\.1:\d+\/project\/my-project\/wiki\/sem-link\) until .*Do not create the page again\.$/)
+  assert.match(w.stderr(), /Z wiki page sem-link in my-project created without a link in the side menu of the wiki: 400 Bad Request on POST \/wiki-links: /)
   assert.match((await w.call('taiga_wiki_create', { project: 'my-project', slug: 'home', content: 'x' })).error, /already exists/)
   assert.match((await w.raw('taiga_wiki_create', { project: 'my-project', slug: 'a b', content: 'x' })).content[0].text, /slug: Invalid/)
   const sentSoFar = sent(before).length
@@ -655,6 +659,26 @@ await scenario('taiga_wiki_create and taiga_wiki_update create a page and replac
   assert.equal(`${sent().at(-1).method} ${sent().at(-1).path}`, 'PATCH /api/v1/wiki/701')
   assert.deepEqual(sent().at(-1).body, { content: 'novo', version: 2 })
   assert.deepEqual([edited.content, edited.version, edited.menu], ['novo', 3, 'Início'])
+})
+await scenario('taiga_wiki_create without the permission to add a link creates the page with no link and a warning', async () => {
+  project.my_permissions = ALL.filter((name) => name !== 'add_wiki_link')
+  try {
+    let before = seen.length
+    const page = await w.call('taiga_wiki_create', { project: 'my-project', slug: 'notas', content: '# Notas' })
+    assert.deepEqual(sent(before).map((r) => `${r.method} ${r.path}`), ['POST /api/v1/wiki'])
+    assert.deepEqual([page.slug, page.version, page.menu], ['notas', 1, null])
+    assert.match(page.warning, /^The wiki page "notas" was created, but no link to it was put in the side menu of the wiki: your role lacks the Taiga permission add_wiki_link\. People reach the page only by its address \(http:\/\/127\.0\.0\.1:\d+\/project\/my-project\/wiki\/notas\) until the link is added in the side menu of the wiki in Taiga, which takes the permission add_wiki_link\. Tell the user\. Do not create the page again\.$/)
+    assert.match(w.stderr(), /Z wiki page notas in my-project created without a link in the side menu of the wiki: your role lacks the Taiga permission add_wiki_link$/m)
+    before = seen.length
+    const titled = await w.call('taiga_wiki_create', { project: 'my-project', slug: 'notas', content: '# Notas', title: 'Notas da equipe' })
+    assert.deepEqual(sent(before).map((r) => `${r.method} ${r.path}`), ['POST /api/v1/wiki', 'POST /api/v1/wiki-links'])
+    assert.equal(titled.menu, null)
+    assert.match(titled.warning, /^The wiki page "notas" was created, but no link to it was put in the side menu of the wiki: Taiga refused POST \/wiki-links: the current user does not have the permission for it\. People reach the page only by its address /)
+    const linked = await w.call('taiga_wiki_create', { project: 'my-project', slug: 'fora', content: 'x' })
+    assert.deepEqual([linked.menu, linked.warning], ['Fora', undefined])
+  } finally {
+    project.my_permissions = ALL
+  }
 })
 await scenario('taiga_sprints_create and taiga_sprints_update create a sprint, change its days and close it', async () => {
   const before = seen.length
@@ -867,7 +891,7 @@ await scenario('taiga_wiki_delete shows the page first and deletes it only with 
   assert.deepEqual(sent(before), [])
   const again = await d.call('taiga_wiki_delete', { project: 'my-project', slug: 'home' })
   assert.equal((await d.call('taiga_wiki_delete', { project: 'my-project', slug: 'home', confirm: again.confirm })).deleted, true)
-  assert.deepEqual(sent(before).map((r) => `${r.method} ${r.path}`), ['DELETE /api/v1/wiki/701', 'DELETE /api/v1/wiki-links/801'])
+  assert.deepEqual(sent(before).map((r) => `${r.method} ${r.path}`), ['DELETE /api/v1/wiki-links/801', 'DELETE /api/v1/wiki/701'])
   assert.match((await d.call('taiga_wiki_delete', { project: 'locked-project', slug: 'home' })).error, /permission to delete a wiki page in locked-project: your role lacks the Taiga permission delete_wiki_page/)
 })
 await scenario('taiga_sprints_delete shows the sprint and its user stories first and deletes it only with the code', async () => {
@@ -889,7 +913,24 @@ await scenario('A wiki page whose link is the 31st of the project shows it as it
   assert.deepEqual([shown.deleted, shown.page.menu], [false, 'Menu 31'])
   assert.deepEqual(sent(before), [])
   assert.equal((await d.call('taiga_wiki_delete', { project: 'big-project', slug: 'pagina-31', confirm: shown.confirm })).deleted, true)
-  assert.deepEqual(sent(before).map((r) => `${r.method} ${r.path}`), ['DELETE /api/v1/wiki/9031', 'DELETE /api/v1/wiki-links/9531'])
+  assert.deepEqual(sent(before).map((r) => `${r.method} ${r.path}`), ['DELETE /api/v1/wiki-links/9531', 'DELETE /api/v1/wiki/9031'])
+})
+await scenario('taiga_wiki_delete deletes the link before the page: a link that fails keeps the page, and a page that fails after its link says the link is gone', async () => {
+  const ask = async () => d.call('taiga_wiki_delete', { project: 'my-project', slug: 'home', confirm: (await d.call('taiga_wiki_delete', { project: 'my-project', slug: 'home' })).confirm })
+  try {
+    wikiDeleteFailure = 'link'
+    let before = seen.length
+    assert.match((await ask()).error, /^The wiki page "home" was not deleted: its link "Início" in the side menu of the wiki could not be deleted first: 500 Internal Server Error on DELETE \/wiki-links\/801\. The page was kept \(http:\/\/127\.0\.0\.1:\d+\/project\/my-project\/wiki\/home\) so that the menu does not point to a page that is gone\. Tell the user; calling taiga_wiki_delete again, with a new code, tries once more\.$/)
+    assert.deepEqual(sent(before).map((r) => `${r.method} ${r.path}`), ['DELETE /api/v1/wiki-links/801'])
+    assert.match(d.stderr(), /Z deletion of wiki page home in my-project stopped: its link "Início" \(801\) was not deleted, so the page was kept$/m)
+    wikiDeleteFailure = 'page'
+    before = seen.length
+    assert.match((await ask()).error, /^The link "Início" was deleted from the side menu of the wiki, but deleting the wiki page "home" failed: 500 Internal Server Error on DELETE \/wiki\/701\. The page may still be there \(http:\/\/127\.0\.0\.1:\d+\/project\/my-project\/wiki\/home\), with no link to it in the menu: taiga_wiki_get with its slug tells\. Tell the user; calling taiga_wiki_delete again, with a new code, deletes the page, or the link can be added back in the side menu of the wiki in Taiga to keep it\.$/)
+    assert.deepEqual(sent(before).map((r) => `${r.method} ${r.path}`), ['DELETE /api/v1/wiki-links/801', 'DELETE /api/v1/wiki/701'])
+    assert.match(d.stderr(), /Z deletion of wiki page home in my-project failed after its link "Início" was deleted: the page may still be there$/m)
+  } finally {
+    wikiDeleteFailure = undefined
+  }
 })
 await scenario('The first call of taiga_items_delete shows all the 201 tasks of a user story', async () => {
   const before = seen.length
