@@ -741,10 +741,12 @@ vulnerability, follow [docs/security.md](security.md) and do not open a public i
 ## Privacy Policy
 
 - The server runs on your machine, started by your MCP client.
-- It talks only to the Taiga at `TAIGA_URL`.
+- It talks only to the Taiga at `TAIGA_URL`, and, when you open an attachment, to the address where that Taiga
+  serves the file (another host if your Taiga keeps its files elsewhere). The token goes only to `TAIGA_URL`.
 - It does not collect or send telemetry.
 - What the tools read (projects, stories, tasks, comments, attachments) goes to your MCP client, and from there to the model provider that your client uses.
-- An attachment opened with `taiga_attachments_get` that is neither an image nor text is saved to a local temporary folder. Images and text go straight to the client.
+- An attachment opened with `taiga_attachments_get` that is neither an image nor text, or an image larger than 3.5 MB, is saved to a local temporary folder. Other
+  images and text go straight to the client.
 - The token stays only in the configuration of your client, in the environment variables of the server.
 
 ## License

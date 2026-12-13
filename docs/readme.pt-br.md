@@ -753,10 +753,12 @@ reportar uma falha de segurança, siga o [docs/security.md](security.md) e não 
 ## Política de privacidade
 
 - O servidor roda na máquina do usuário, iniciado pelo cliente MCP.
-- Ele fala só com o Taiga de `TAIGA_URL`.
+- Ele fala só com o Taiga de `TAIGA_URL` e, quando você abre um anexo, com o endereço onde esse Taiga serve o
+  arquivo (outro host, se o seu Taiga guarda os arquivos em outro lugar). O token vai só para `TAIGA_URL`.
 - Não coleta nem envia telemetria.
 - O que as tools leem (projetos, histórias, tarefas, comentários, anexos) é entregue ao cliente MCP e segue para o provedor do modelo que o cliente usa.
-- Um anexo aberto com `taiga_attachments_get` que não é imagem nem texto é gravado numa pasta temporária local. Imagens e textos vão direto ao cliente.
+- Um anexo aberto com `taiga_attachments_get` que não é imagem nem texto, ou uma imagem maior que 3,5 MB, é gravado numa pasta temporária local. As outras
+  imagens e os textos vão direto ao cliente.
 - O token fica só na configuração do cliente, nas variáveis de ambiente do servidor.
 
 ## Licença

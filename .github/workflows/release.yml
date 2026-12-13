@@ -23,6 +23,8 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - run: npm ci --ignore-scripts
+      - run: npm audit --omit=dev
+      - run: npm run check
       - run: npm run build
       - run: npm run coverage
       # A tag that does not match the version in package.json would publish one version under the name of another.
@@ -37,8 +39,12 @@ jobs:
           fi
       - name: Publish to npm with provenance
         run: npm publish --provenance --access public
+      # Pinned by version and checked against the SHA-256 the registry published for it: this job can ask for an OIDC token.
       - name: Install mcp-publisher
-        run: curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+        run: |
+          curl -fsSLo mcp-publisher.tar.gz "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.26/mcp-publisher_linux_amd64.tar.gz"
+          echo "0236fbded8db89b856ac1497158895350e29343e57d6106647ee30cd570af2e6  mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf mcp-publisher.tar.gz mcp-publisher
       - name: Publish to the MCP Registry
         run: |
           ./mcp-publisher login github-oidc

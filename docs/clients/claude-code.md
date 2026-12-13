@@ -154,8 +154,8 @@ it, so keep this tool off any allow list. See [docs/tools.md](../tools.md) and [
 The tools that delete (`taiga_items_delete`, `taiga_sprints_delete`, `taiga_wiki_delete`) and the one that sends a
 file of your machine (`taiga_attachments_add`) carry `_meta["anthropic/requiresUserInteraction"]: true`. With it,
 Claude Code shows its permission prompt on every call to them, even in `acceptEdits` and auto mode, and the prompt
-has no "don't ask again". How a session with nobody to answer, such as `claude -p`, treats these calls was not
-checked.
+has no "don't ask again"; the prompt shows in `bypassPermissions` too, and an allow rule does not skip it. In
+`dontAsk` mode, or a `claude -p` run with nobody to answer the prompt, Claude Code denies the call.
 
 ## Things the documentation says that matter here
 
