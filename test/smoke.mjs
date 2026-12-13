@@ -56,7 +56,7 @@ const routes = {
   'GET /projects/32': () => project,
   'GET /projects/by_slug': (q) => (q.get('slug') === 'expired' ? answer(401, { _error_message: 'no' }) : projects[q.get('slug')] ?? answer(404, { detail: 'No Project matches the given query.' })),
   'GET /milestones': (q) => (q.get('project') === '34' ? answer(502, 'Bad Gateway') : q.get('project') === '33' ? [{ name: 'Sprint vazio', closed: true }] : [{ name: 'Sprint sem data', closed: true, total_points: 0, closed_points: 0, user_stories: [] }, { name: 'Sprint 11', estimated_start: '2026-09-25', estimated_finish: '2026-10-08', closed: true, total_points: 5, closed_points: 5, user_stories: [{ is_closed: true }] }, { name: 'Sprint 12', estimated_start: '2026-10-09', estimated_finish: '2026-10-16', closed: false, total_points: 8, closed_points: 3, user_stories: [{ is_closed: true }, { is_closed: false }] }]),
-  'GET /userstories': (q) => (q.get('project') === '34' ? answer(200, sparse, { 'x-pagination-count': undefined }) : [us]),
+  'GET /userstories': (q) => (q.get('project') === '34' ? answer(200, sparse) : Array.from({ length: 77 }, () => us)),
   'GET /tasks': (q) => (q.get('project') === '34' ? [{ id: 402, ref: 22, subject: 'Sem história', status: 11 }] : oneMoreTask ? [task, { ...task, id: 202, ref: 18, subject: 'Outra tarefa' }] : [task]),
   'GET /issues': () => [issue],
   'GET /resolver': (q) => ({ project: 32, ...refs[q.get('ref')] }),
@@ -123,10 +123,25 @@ const fake = createServer(async (req, res) => {
     return res.end(allowed ? media[url.pathname] : '')
   }
   const reply = ({ status, body: data, headers }) => {
-    const all = { 'Content-Type': 'application/json', 'x-pagination-count': '77', ...headers }
-    for (const name of Object.keys(all)) if (all[name] === undefined) delete all[name]
+    let all = { 'Content-Type': 'application/json', ...headers }
+    let payload = data
+    const paginationDisabled = String(req.headers['x-disable-pagination'] ?? '').toLowerCase() === 'true'
+    if (status === 200 && Array.isArray(data) && !paginationDisabled) {
+      const pageSize = Math.min(Math.max(Number.parseInt(url.searchParams.get('page_size') ?? '30', 10) || 30, 1), 1000)
+      const rawPage = url.searchParams.get('page') ?? '1'
+      const page = /^\d+$/.test(rawPage) ? Number(rawPage) : 0
+      const lastPage = Math.max(1, Math.ceil(data.length / pageSize))
+      if (page < 1 || page > lastPage) {
+        status = 404
+        payload = { _error_message: "Page is not 'last', nor can it be converted to an int." }
+      } else {
+        const pageUrl = (target) => { const next = new URL(url); next.searchParams.set('page', String(target)); return next.toString() }
+        payload = data.slice((page - 1) * pageSize, page * pageSize)
+        all = { ...all, 'x-paginated': 'true', 'x-paginated-by': String(pageSize), 'x-pagination-count': String(data.length), 'x-pagination-current': String(page), ...(page < lastPage ? { 'x-pagination-next': pageUrl(page + 1) } : {}), ...(page > 1 ? { 'x-pagination-prev': pageUrl(page - 1) } : {}) }
+      }
+    }
     res.writeHead(status, all)
-    res.end(typeof data === 'string' ? data : JSON.stringify(data))
+    res.end(typeof payload === 'string' ? payload : JSON.stringify(payload))
   }
   if (!['Bearer good', 'Bearer plain'].includes(req.headers.authorization)) return reply(answer(401, { _error_message: 'no' }))
   if (req.method !== 'GET' && (body?.project === 34 || String(body).includes('name="project"\r\n\r\n34'))) return reply(answer(403, { _error_message: 'You do not have permission to perform this action.' }))
