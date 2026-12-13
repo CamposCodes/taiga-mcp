@@ -549,11 +549,29 @@ await scenario('An edit that replaces a description or the tags needs the versio
   for (const change of [{ description: 'novo texto' }, { tags: ['novo'] }]) {
     assert.match((await w.call('taiga_tasks_update', { project: 'my-project', ref: 13, ...change })).error, /^A description or the tags replace what #13 has now: read it with taiga_items_get and give its version/)
   }
-  assert.match((await w.call('taiga_tasks_update', { project: 'my-project', ref: 13, description: 'novo texto', version: 6 })).error, /^#13 changed since version 6: it is at version 7 now\. Read it again with taiga_items_get/)
+  assert.match((await w.call('taiga_tasks_update', { project: 'my-project', ref: 13, description: 'novo texto', version: 6 })).error, /^#13 changed since you read it \(you sent version 6\)\. Read it again with taiga_items_get/)
   assert.deepEqual(sent(before), [])
   const edited = await w.call('taiga_tasks_update', { project: 'my-project', ref: 13, description: 'novo texto', tags: ['novo'], version: 7 })
   assert.deepEqual(seen.at(-1).body, { version: 7, description: 'novo texto', tags: ['novo'] })
   assert.equal(edited.version, 8)
+})
+await scenario('A refusal for an old version does not give the current version, and reading again and sending the version read goes through', async () => {
+  const task = await w.call('taiga_items_get', { project: 'my-project', ref: 13 })
+  assert.equal(task.version, 7)
+  const refusedTask = (await w.call('taiga_tasks_update', { project: 'my-project', ref: 13, description: 'outro texto', version: 6 })).error
+  assert.doesNotMatch(refusedTask, /version \d+ now/)
+  assert.doesNotMatch(refusedTask, /version 7/)
+  const page = await w.call('taiga_wiki_get', { project: 'my-project', slug: 'home' })
+  assert.equal(page.version, 2)
+  const refusedPage = (await w.call('taiga_wiki_update', { project: 'my-project', slug: 'home', content: 'outro', version: 1 })).error
+  assert.doesNotMatch(refusedPage, /version \d+ now/)
+  assert.doesNotMatch(refusedPage, /version 2/)
+  const editedTask = await w.call('taiga_tasks_update', { project: 'my-project', ref: 13, description: 'outro texto', version: task.version })
+  assert.equal(seen.at(-1).body.version, 7)
+  assert.equal(editedTask.version, 8)
+  const editedPage = await w.call('taiga_wiki_update', { project: 'my-project', slug: 'home', content: 'outro', version: page.version })
+  assert.equal(seen.at(-1).body.version, 2)
+  assert.equal(editedPage.version, 3)
 })
 await scenario('taiga_issues_create and taiga_issues_update take type, severity and priority by name', async () => {
   const bug = await w.call('taiga_issues_create', { project: 'my-project', subject: 'Falha', description: 'não abre', issueType: 'Bug', severity: 'normal', priority: 'Alta', assignee: 'ana' })
@@ -586,7 +604,7 @@ await scenario('taiga_wiki_create and taiga_wiki_update create a page and replac
   assert.match((await w.call('taiga_wiki_create', { project: 'my-project', slug: 'home', content: 'x' })).error, /already exists/)
   assert.match((await w.raw('taiga_wiki_create', { project: 'my-project', slug: 'a b', content: 'x' })).content[0].text, /slug: Invalid/)
   const sentSoFar = sent(before).length
-  assert.match((await w.call('taiga_wiki_update', { project: 'my-project', slug: 'home', content: 'novo', version: 1 })).error, /^The wiki page "home" changed since version 1: it is at version 2 now\. Read it again with taiga_wiki_get/)
+  assert.match((await w.call('taiga_wiki_update', { project: 'my-project', slug: 'home', content: 'novo', version: 1 })).error, /^The wiki page "home" changed since you read it \(you sent version 1\)\. Read it again with taiga_wiki_get/)
   assert.match((await w.call('taiga_wiki_update', { project: 'my-project', slug: 'nope', content: 'novo', version: 1 })).error, /^Unknown wiki page "nope" in my-project/)
   assert.equal(sent(before).length, sentSoFar)
   const edited = await w.call('taiga_wiki_update', { project: 'my-project', slug: 'home', content: 'novo', version: 2 })

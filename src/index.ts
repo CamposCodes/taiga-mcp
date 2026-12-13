@@ -1094,8 +1094,8 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
       const { version } = await client.get(`/${KINDS[kind].path}/${id}`);
       if (args.version !== undefined && args.version !== version) {
         throw new Error(
-          `#${args.ref} changed since version ${args.version}: it is at version ${version} now. Read it again with ` +
-            "taiga_items_get, look at what changed and send the edit with the new version.",
+          `#${args.ref} changed since you read it (you sent version ${args.version}). Read it again with ` +
+            "taiga_items_get, look at what changed and send the edit with the version it gives.",
         );
       }
       return written(client, p, kind, await client.send("PATCH", `/${KINDS[kind].path}/${id}`, { version, ...fields }));
@@ -1317,8 +1317,8 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
         const page = await wikiBySlug(client, p, slug);
         if (page.version !== version) {
           throw new Error(
-            `The wiki page "${slug}" changed since version ${version}: it is at version ${page.version} now. Read it ` +
-              "again with taiga_wiki_get, look at what changed and send the edit with the new version.",
+            `The wiki page "${slug}" changed since you read it (you sent version ${version}). Read it again with ` +
+              "taiga_wiki_get, look at what changed and send the edit with the version it gives.",
           );
         }
         return wikiPage(client, p, await client.send("PATCH", `/wiki/${page.id}`, { content, version }));

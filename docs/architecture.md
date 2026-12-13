@@ -231,7 +231,7 @@ sequenceDiagram
   `taiga_items_get` answered for the item. Without it the call stops before the item is read:
   `A description or the tags replace what #13 has now: read it with taiga_items_get and give its version, so that a change somebody made in the meantime is not lost.`
   With a version that is not the one the server has just read, the `PATCH` is not sent:
-  `#13 changed since version 6: it is at version 7 now. Read it again with taiga_items_get, look at what changed and send the edit with the new version.`
+  `#13 changed since you read it (you sent version 6). Read it again with taiga_items_get, look at what changed and send the edit with the version it gives.`
   The `version` parameter is optional in the three tools that edit, and required only in this case.
 - The answer of an edit has `version`, the one the write left, to give back in the next edit of the description
   or the tags.

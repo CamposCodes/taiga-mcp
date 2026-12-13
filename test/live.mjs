@@ -175,7 +175,7 @@ try {
     if (!edited) return REFUSED
     described.set(task.ref, text)
     assert.match((await call('taiga_tasks_update', { project: slug, ref: task.ref, description: 'x' })).error, /give its version/)
-    assert.match((await call('taiga_tasks_update', { project: slug, ref: task.ref, description: 'x', version: read.version })).error, /changed since version/)
+    assert.match((await call('taiga_tasks_update', { project: slug, ref: task.ref, description: 'x', version: read.version })).error, /changed since you read it/)
     assert.equal((await call('taiga_items_get', { project: slug, ref: task.ref })).description, text)
   })
   await step('taiga_issues_create and taiga_issues_update create an issue and move it', async () => {
@@ -237,7 +237,7 @@ try {
     const edited = await write('modify_wiki_page', 'taiga_wiki_update', { project: slug, slug: wikiSlug, content: text, version: page.version })
     if (!edited) return REFUSED
     assert.ok(edited.version > page.version)
-    assert.match((await call('taiga_wiki_update', { project: slug, slug: wikiSlug, content: 'x', version: page.version })).error, /changed since version/)
+    assert.match((await call('taiga_wiki_update', { project: slug, slug: wikiSlug, content: 'x', version: page.version })).error, /changed since you read it/)
     assert.equal((await call('taiga_wiki_get', { project: slug, slug: wikiSlug })).content, text)
     assert.ok((await call('taiga_wiki_list', { project: slug })).pages.some((entry) => entry.slug === wikiSlug))
   })

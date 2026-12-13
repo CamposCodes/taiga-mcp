@@ -9,6 +9,9 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - `zod` 4.6.7, out of the range of GHSA-mrhx-c7xc-m3w5 (`zod <4.6.6`, memory exhaustion): `npm audit --omit=dev`
   finds nothing again.
+- An edit sent with an old `version` is refused without the current version (`#13 changed since you read it (you
+  sent version 6). Read it again with taiga_items_get, ...`), where the message gave it and the model could send
+  the edit again without reading what changed. The same for a wiki page, with `taiga_wiki_get`.
 
 ## 0.4.0 - 2026-10-13
 

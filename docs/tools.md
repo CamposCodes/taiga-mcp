@@ -873,7 +873,7 @@ The server sends `{ "version": 7, "description": "novo texto", "tags": ["novo"] 
 `"version": 8`. When somebody changed the task after it was read, nothing is sent:
 
 - `A description or the tags replace what #13 has now: read it with taiga_items_get and give its version, so that a change somebody made in the meantime is not lost.`
-- `#13 changed since version 6: it is at version 7 now. Read it again with taiga_items_get, look at what changed and send the edit with the new version.`
+- `#13 changed since you read it (you sent version 6). Read it again with taiga_items_get, look at what changed and send the edit with the version it gives.`
 
 A move, a new assignee, a due date or a comment loses nothing, so it needs no `version`. The same holds for
 `taiga_userstories_update` and `taiga_issues_update`.
@@ -1099,7 +1099,7 @@ The server reads the page again, finds it still at version 2 and sends `PATCH /w
 
 Errors:
 
-- `The wiki page "home" changed since version 1: it is at version 2 now. Read it again with taiga_wiki_get, look at what changed and send the edit with the new version.`
+- `The wiki page "home" changed since you read it (you sent version 1). Read it again with taiga_wiki_get, look at what changed and send the edit with the version it gives.`
 - `Unknown wiki page "nope" in my-project: taiga_wiki_list gives the slugs.`
 - `You do not have permission to change a wiki page in <project>: your role lacks the Taiga permission modify_wiki_page. Nothing was done. What your role allows here instead: (1) ask a project admin to do it, or to give your role this permission. Do not work around this on your own: tell the user what was refused, offer the alternatives and wait for the choice.`
 

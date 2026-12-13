@@ -103,37 +103,38 @@ Node 20 or newer. `npm run coverage` runs the scenarios itself, so in a hurry it
 | S49 | taiga_userstories_create takes the statuses of user stories, and "backlog" is a place for it | Writing |
 | S50 | taiga_userstories_update moves a user story on the kanban and between sprints | Writing |
 | S51 | An edit that replaces a description or the tags needs the version that was read, and is refused if the item changed | Writing |
-| S52 | taiga_issues_create and taiga_issues_update take type, severity and priority by name | Writing |
-| S53 | An edit of the wrong kind, of nothing or of an unknown name is refused before anything is sent | Writing |
-| S54 | What Taiga refuses in a write comes back with the fields at fault | Writing |
-| S55 | taiga_wiki_create and taiga_wiki_update create a page and replace its text with the version that was read | Writing |
-| S56 | taiga_sprints_create and taiga_sprints_update create a sprint, change its days and close it | Writing |
-| S57 | taiga_attachments_add sends a file to a task, a user story or an issue, as a form | Writing |
-| S58 | taiga_attachments_add refuses what is not a file | Writing |
-| S59 | taiga_attachments_add refuses a file that looks like a credential | Writing |
-| S60 | A change the role does not allow is refused before anything is sent, with what the role allows instead | Permissions |
-| S61 | What the role does allow goes through: a task, an edit it may make, a comment alone | Permissions |
-| S62 | A refusal that comes from Taiga itself asks the same of the model | Permissions |
-| S63 | Every change that reached Taiga and every tool error leaves a line on stderr | Permissions |
-| S64 | The token is in nothing the writing server says | Permissions |
-| S65 | TAIGA_DELETE=1 adds the three tools that delete, marked as destructive | Deleting |
-| S66 | docs/tools.md describes exactly the tools and the parameters that tools/list gives, in the same order | Deleting |
-| S67 | The first call of taiga_items_delete deletes nothing: it shows the item and gives a random code | Deleting |
-| S68 | A code the server did not give for that item, as it is now, deletes nothing | Deleting |
-| S69 | With the code of the first call the item is deleted, whatever its kind, and the code works once | Deleting |
-| S70 | taiga_wiki_delete shows the page first and deletes it only with the code | Deleting |
-| S71 | taiga_sprints_delete shows the sprint and its user stories first and deletes it only with the code | Deleting |
-| S72 | A role that may not delete is told so on the first call, with what it may do instead | Deleting |
-| S73 | A client that can ask its user is made to ask, and nothing is deleted without the yes given there | Deleting |
-| S74 | On the 2026-07-28 revision the question goes out in the answer and the yes comes in with the call made again | Deleting |
-| S75 | A line break in a subject or a name reaches neither the question put to the user nor a line of the trail | Deleting |
-| S76 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
-| S77 | Every answer that is data said the same as text and as structured content | Limits and documents |
-| S78 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
-| S79 | manifest.json of the Claude Desktop extension names this version, the four variables and the read tools | Limits and documents |
-| S80 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
-| S81 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
-| S82 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
+| S52 | A refusal for an old version does not give the current version, and reading again and sending the version read goes through | Writing |
+| S53 | taiga_issues_create and taiga_issues_update take type, severity and priority by name | Writing |
+| S54 | An edit of the wrong kind, of nothing or of an unknown name is refused before anything is sent | Writing |
+| S55 | What Taiga refuses in a write comes back with the fields at fault | Writing |
+| S56 | taiga_wiki_create and taiga_wiki_update create a page and replace its text with the version that was read | Writing |
+| S57 | taiga_sprints_create and taiga_sprints_update create a sprint, change its days and close it | Writing |
+| S58 | taiga_attachments_add sends a file to a task, a user story or an issue, as a form | Writing |
+| S59 | taiga_attachments_add refuses what is not a file | Writing |
+| S60 | taiga_attachments_add refuses a file that looks like a credential | Writing |
+| S61 | A change the role does not allow is refused before anything is sent, with what the role allows instead | Permissions |
+| S62 | What the role does allow goes through: a task, an edit it may make, a comment alone | Permissions |
+| S63 | A refusal that comes from Taiga itself asks the same of the model | Permissions |
+| S64 | Every change that reached Taiga and every tool error leaves a line on stderr | Permissions |
+| S65 | The token is in nothing the writing server says | Permissions |
+| S66 | TAIGA_DELETE=1 adds the three tools that delete, marked as destructive | Deleting |
+| S67 | docs/tools.md describes exactly the tools and the parameters that tools/list gives, in the same order | Deleting |
+| S68 | The first call of taiga_items_delete deletes nothing: it shows the item and gives a random code | Deleting |
+| S69 | A code the server did not give for that item, as it is now, deletes nothing | Deleting |
+| S70 | With the code of the first call the item is deleted, whatever its kind, and the code works once | Deleting |
+| S71 | taiga_wiki_delete shows the page first and deletes it only with the code | Deleting |
+| S72 | taiga_sprints_delete shows the sprint and its user stories first and deletes it only with the code | Deleting |
+| S73 | A role that may not delete is told so on the first call, with what it may do instead | Deleting |
+| S74 | A client that can ask its user is made to ask, and nothing is deleted without the yes given there | Deleting |
+| S75 | On the 2026-07-28 revision the question goes out in the answer and the yes comes in with the call made again | Deleting |
+| S76 | A line break in a subject or a name reaches neither the question put to the user nor a line of the trail | Deleting |
+| S77 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
+| S78 | Every answer that is data said the same as text and as structured content | Limits and documents |
+| S79 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
+| S80 | manifest.json of the Claude Desktop extension names this version, the four variables and the read tools | Limits and documents |
+| S81 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
+| S82 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
+| S83 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
 
 What the scenarios use, in the simulated Taiga:
 
