@@ -12,6 +12,9 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - An edit sent with an old `version` is refused without the current version (`#13 changed since you read it (you
   sent version 6). Read it again with taiga_items_get, ...`), where the message gave it and the model could send
   the edit again without reading what changed. The same for a wiki page, with `taiga_wiki_get`.
+- `taiga_attachments_add` also refuses, before it reads the file and whatever the case, a name that starts with
+  `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519` or `credentials`, and the extensions `.ovpn`, `.jks`, `.keystore`,
+  `.kdb`, `.tfstate` and `.tfvars`. It is still a deny list: an ordinary name in an ordinary folder goes out.
 
 ## 0.4.0 - 2026-10-13
 

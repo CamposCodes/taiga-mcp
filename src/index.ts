@@ -564,7 +564,11 @@ async function sendable(path: string): Promise<string> {
   const hidden = real.split(sep).some((part) => part.startsWith("."));
   const profile = PROFILE !== undefined && (await under(join(homedir(), PROFILE))) && !(await under(tmpdir()));
   const system = /^\/(proc|sys|dev|run)(\/|$)/.test(real);
-  if (NETWORK.test(real) || system || hidden || profile || /\.(pem|key|p12|pfx|ppk|kdbx)$/i.test(real)) {
+  const fileName = basename(real).toLowerCase();
+  const knownSecretName =
+    /^(id_rsa|id_dsa|id_ecdsa|id_ed25519|credentials)/.test(fileName) ||
+    /\.(ovpn|jks|keystore|kdb|tfstate|tfvars)$/.test(fileName);
+  if (NETWORK.test(real) || system || hidden || profile || knownSecretName || /\.(pem|key|p12|pfx|ppk|kdbx)$/i.test(real)) {
     throw new Error(
       `${path} is not sent: it looks like a credential or a configuration file (a name that starts with a dot, the ` +
         "folder where programs keep the data of the user, a key file, a file of the system or a network path). If it " +

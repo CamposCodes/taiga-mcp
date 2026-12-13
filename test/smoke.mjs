@@ -679,6 +679,24 @@ await scenario('taiga_attachments_add refuses a file that looks like a credentia
   assert.deepEqual(sent(before), [])
 })
 
+await scenario('taiga_attachments_add refuses the keys and credentials of a known name, whatever the case, and sends a plain backup', async () => {
+  const known = mkdtempSync(join(smoke, 'known-'))
+  const start = seen.length
+  const send = async (path) => (await w.call('taiga_attachments_add', { project: 'my-project', ref: 13, path })).error
+  const refused = ['id_rsa', 'credentials.json', 'cliente.ovpn', 'ID_ED25519.pub', 'Prod.TFSTATE']
+  for (const name of refused) {
+    writeFileSync(join(known, name), 'made-up')
+    assert.match(await send(join(known, name)), /is not sent: it looks like a credential or a configuration file/, name)
+  }
+  assert.deepEqual(sent(start), [])
+  const before = seen.length
+  writeFileSync(join(known, 'backup.sql'), 'select 1')
+  const attachment = await w.call('taiga_attachments_add', { project: 'my-project', ref: 13, path: join(known, 'backup.sql') })
+  assert.ok(attachment.id)
+  assert.equal(sent(before).length, 1)
+  assert.ok(seen.at(-1).body.includes('filename="backup.sql"'))
+})
+
 await scenario('A change the role does not allow is refused before anything is sent, with what the role allows instead', async () => {
   const before = seen.length
   const refusedStory = (await w.call('taiga_userstories_create', { project: 'locked-project', subject: 'História nova' })).error
