@@ -118,9 +118,9 @@ The diagram shows the life of a token, from the copy in the browser to its expir
 stateDiagram-v2
     [*] --> Copied: copy the token from the browser after login
     Copied --> Configured: set TAIGA_TOKEN in the client config
-    Configured --> Checked: the server starts and calls /users/me
+    Configured --> Checked: the server starts and calls /users/me in the background
     Checked --> Active: token accepted
-    Checked --> Refused: 401 at startup, the server exits
+    Checked --> Refused: 401 at startup, the tools return the error
     Active --> Active: every API call sends the token
     Active --> Expired: Taiga answers 401 and the tools return an error
     Expired --> Copied: log in again and copy a new token
@@ -135,7 +135,7 @@ stateDiagram-v2
 - How long it lasts is set by whoever runs your Taiga. Where this server was developed it lasted about a day.
 - The server does not renew it. In Taiga 6 a renewal replaces the refresh token on every use `[not verified]`,
   which would end the browser session the token was copied from.
-- At start the server checks the token with `GET /users/me` and exits if it is refused. Later, a `401` from Taiga
+- At start the server checks the token with `GET /users/me` in the background: if it is refused, the reason goes to stderr and the server keeps running, and every tool returns the error. Later, a `401` from Taiga
   becomes a tool error that says how to get a new token; the server keeps running with the old one until you
   change the configuration and restart it.
 
@@ -148,9 +148,9 @@ out a token for this server. The server needs no change for a screen that issues
 | What has to hold | What the server does with it |
 | --- | --- |
 | The Taiga REST API accepts the token in the header `Authorization: Bearer <token>` | Sends every request to the API with that header, and with no other credential |
-| A token that expired or was revoked is answered with HTTP 401 | Stops at start, or answers the tool call with an error that tells the user to get a new token. The message names the Local Storage of the browser, the only source there is today |
+| A token that expired or was revoked is answered with HTTP 401 | Answers the tool call with an error that tells the user to get a new token. The message names the Local Storage of the browser, the only source there is today |
 | A token that may only read, or a role without a permission, is answered with HTTP 403 on a write. Better, it is also reflected in the `my_permissions` list of each project | Reports a 403 as a refusal, says that nothing was changed and points to what the user may do (`myPermissions` of `taiga_projects_get`). Checks the list before it sends a write: when the permission is missing nothing is sent, and the error says what can be done instead |
-| `GET /users/me` answers with the user of the token | Calls it at start, and names that user in its status line |
+| `GET /users/me` answers with the user of the token | Calls it at start, in the background, and names that user in its status line |
 
 A screen that hands out Taiga's own application tokens is not supported today: those go in
 `Authorization: Application <token>`, and the server sends only `Bearer`. Supporting them would need one change

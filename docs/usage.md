@@ -474,7 +474,7 @@ can be a task with no user story, in the row of a sprint: `taiga_tasks_create` w
 
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
-| `Taiga refused the token: it expired or is wrong.` | The token expired, is incomplete, or another key was copied. No tool works until it is replaced, and the error tells the model to say so | Copy the `token` key again, set `TAIGA_TOKEN` again in the configuration of the server and have the client start the server again |
+| `Taiga refused the token: it expired or is wrong.` | The token expired, is incomplete, or another key was copied. The server still starts and answers `initialize` and `tools/list`, but every tool returns this error until the token is replaced, and the error tells the model to say so | Copy the `token` key again, set `TAIGA_TOKEN` again in the configuration of the server and have the client start the server again |
 | `Missing environment variable TAIGA_URL` (or `TAIGA_TOKEN`) | The client configuration lacks the variable | Add it to the configuration of the server in your client |
 | `TAIGA_URL must start with https://: ...` | The address is a plain `http://` one, over which the token would travel in clear text | Use the `https://` address. Only this machine (`localhost`, `127.0.0.1`, `[::1]`) may be reached over `http://` |
 | `TAIGA_URL must not carry a user or a password: ...` | The address has `user:password@` in it | Remove it: the token goes in `TAIGA_TOKEN` |
