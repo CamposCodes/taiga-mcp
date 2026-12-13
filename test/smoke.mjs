@@ -683,7 +683,7 @@ await scenario('taiga_attachments_add refuses the keys and credentials of a know
   const known = mkdtempSync(join(smoke, 'known-'))
   const start = seen.length
   const send = async (path) => (await w.call('taiga_attachments_add', { project: 'my-project', ref: 13, path })).error
-  const refused = ['id_rsa', 'credentials.json', 'cliente.ovpn', 'ID_ED25519.pub', 'Prod.TFSTATE']
+  const refused = ['id_rsa', 'credentials.json', 'cliente.ovpn', 'ID_ED25519.pub', 'Prod.TFSTATE', 'aws_credentials', 'terraform.tfstate.backup', 'prod.auto.tfvars.json']
   for (const name of refused) {
     writeFileSync(join(known, name), 'made-up')
     assert.match(await send(join(known, name)), /is not sent: it looks like a credential or a configuration file/, name)
@@ -695,6 +695,11 @@ await scenario('taiga_attachments_add refuses the keys and credentials of a know
   assert.ok(attachment.id)
   assert.equal(sent(before).length, 1)
   assert.ok(seen.at(-1).body.includes('filename="backup.sql"'))
+  writeFileSync(join(known, 'notas.txt'), 'um texto')
+  const note = await w.call('taiga_attachments_add', { project: 'my-project', ref: 13, path: join(known, 'notas.txt') })
+  assert.ok(note.id)
+  assert.equal(sent(before).length, 2)
+  assert.ok(seen.at(-1).body.includes('filename="notas.txt"'))
 })
 
 await scenario('A change the role does not allow is refused before anything is sent, with what the role allows instead', async () => {

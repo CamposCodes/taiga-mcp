@@ -566,8 +566,9 @@ async function sendable(path: string): Promise<string> {
   const system = /^\/(proc|sys|dev|run)(\/|$)/.test(real);
   const fileName = basename(real).toLowerCase();
   const knownSecretName =
-    /^(id_rsa|id_dsa|id_ecdsa|id_ed25519|credentials)/.test(fileName) ||
-    /\.(ovpn|jks|keystore|kdb|tfstate|tfvars)$/.test(fileName);
+    /^(id_rsa|id_dsa|id_ecdsa|id_ed25519)/.test(fileName) ||
+    fileName.includes("credentials") ||
+    /\.(ovpn|jks|keystore|kdb|tfstate|tfstate\.backup|tfvars|tfvars\.json)$/.test(fileName);
   if (NETWORK.test(real) || system || hidden || profile || knownSecretName || /\.(pem|key|p12|pfx|ppk|kdbx)$/i.test(real)) {
     throw new Error(
       `${path} is not sent: it looks like a credential or a configuration file (a name that starts with a dot, the ` +

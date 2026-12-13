@@ -13,8 +13,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   sent version 6). Read it again with taiga_items_get, ...`), where the message gave it and the model could send
   the edit again without reading what changed. The same for a wiki page, with `taiga_wiki_get`.
 - `taiga_attachments_add` also refuses, before it reads the file and whatever the case, a name that starts with
-  `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519` or `credentials`, and the extensions `.ovpn`, `.jks`, `.keystore`,
-  `.kdb`, `.tfstate` and `.tfvars`. It is still a deny list: an ordinary name in an ordinary folder goes out.
+  `id_rsa`, `id_dsa`, `id_ecdsa` or `id_ed25519`, a name with `credentials` anywhere in it, and the extensions
+  `.ovpn`, `.jks`, `.keystore`, `.kdb`, `.tfstate`, `.tfstate.backup`, `.tfvars` and `.tfvars.json`. It is still a deny list: an ordinary name in an ordinary folder goes out.
 - `taiga_items_delete`, `taiga_sprints_delete`, `taiga_wiki_delete` and `taiga_attachments_add` carry
   `_meta["anthropic/requiresUserInteraction"]: true`, so Claude Code asks the user on every call, even in a mode
   that approves by itself. `taiga_sprints_update` is marked as destructive: it overwrites the name and the days.

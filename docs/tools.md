@@ -1149,6 +1149,8 @@ What is refused, after links are followed to the real file:
 | A folder or a file whose name starts with a dot, anywhere in the path | `.ssh`, `.aws`, `.env`, `.git`, `.claude.json`, `.codex` |
 | The folder where programs keep the data of the user, except the temp folder inside it | `AppData` on Windows, `Library` on macOS: browser profiles and the configuration of MCP clients live there |
 | A key file, by its extension | `.pem`, `.key`, `.p12`, `.pfx`, `.ppk`, `.kdbx` |
+| A file of a known secret kind, by its extension | `.ovpn`, `.jks`, `.keystore`, `.kdb`, `.tfstate`, `.tfstate.backup`, `.tfvars`, `.tfvars.json` |
+| A file of a known secret kind, by its name, whatever the case | A name that starts with `id_rsa`, `id_dsa`, `id_ecdsa` or `id_ed25519`, or that contains `credentials`: `id_rsa`, `ID_ED25519.pub`, `aws_credentials`, `gcp-credentials.json` |
 | A network path: one that starts with two slashes, or a drive that leads to a share | `\\host\share\file`, `//host/share/file`. Refused before the disk is touched: reaching another host would offer it the credentials of the user, and `\\localhost\C$` is another name for every folder above |
 | A file the system makes up, on Linux | Anything under `/proc`, `/sys`, `/dev` or `/run`: `/proc/self/environ` is the environment of the server itself, token included |
 
