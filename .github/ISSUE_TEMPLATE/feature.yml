@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest something the server should be able to do in Taiga
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste your Taiga token (or any part of it) in the issue.**
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you want to do in Taiga
+      description: The result you want, in your own words.
+    validations:
+      required: true
+  - type: textarea
+    id: current-way
+    attributes:
+      label: How you do it today
+      description: The steps you take now, in Taiga or with the server, and what makes them slow or hard.
+    validations:
+      required: true
+  - type: textarea
+    id: example-request
+    attributes:
+      label: Example request to the model
+      description: A sentence you would type to the model that the server should answer.
+      placeholder: "For example: move every user story of sprint 3 that is still New to sprint 4."
+    validations:
+      required: false

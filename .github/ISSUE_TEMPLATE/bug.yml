@@ -1,0 +1,51 @@
+name: Bug report
+description: Report something the server does wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste your Taiga token (or any part of it) in the issue.**
+        For a security flaw, do not open an issue: follow [docs/security.md](https://github.com/CamposCodes/taiga-r2da-mcp/blob/main/docs/security.md#reporting-a-vulnerability).
+  - type: input
+    id: package-version
+    attributes:
+      label: Package version
+      description: The version of @campos-codes/taiga-r2da-mcp you ran (for example 0.4.0).
+    validations:
+      required: true
+  - type: input
+    id: taiga-version
+    attributes:
+      label: Taiga version
+      description: The version of Taiga the server talked to (self-hosted version, or Taiga Cloud).
+    validations:
+      required: true
+  - type: input
+    id: node-version
+    attributes:
+      label: Node.js version
+      description: The output of `node --version`.
+    validations:
+      required: true
+  - type: input
+    id: mcp-client
+    attributes:
+      label: MCP client and version
+      description: For example Claude Desktop 1.2.3, Cursor 0.50, or Claude Code 2.0.
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did and what the server answered. Remove any token, password or private content first.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: What you expected the server to do instead.
+    validations:
+      required: true
