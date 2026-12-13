@@ -214,6 +214,18 @@ A maioria dos clientes lê um objeto `mcpServers` e aceita isto como está:
 }
 ```
 
+#### Antes de começar
+
+- Nunca rode `npx taiga-mcp`: esse é outro pacote do npm, de outra pessoa. O nome deste pacote é
+  `@campos-codes/taiga-r2da-mcp`; `taiga-mcp` é só o comando que ele instala.
+- Quando o cliente disser que o servidor não iniciou, rode à mão, num terminal, o comando `npx` da sua
+  configuração, com as mesmas variáveis (`TAIGA_URL` e `TAIGA_TOKEN`, e as outras que você definiu). O servidor
+  imprime ali o motivo de ter parado. O token fica então no shell daquele terminal: não cole essa linha em chat
+  nem em issue.
+- Não faça commit do token na configuração do cliente. No `.mcp.json` do Claude Code, escreva
+  `"TAIGA_TOKEN": "${TAIGA_TOKEN}"` ([como](clients/claude-code.md#scope)); no VS Code, use uma entrada em
+  `inputs` com `"password": true`, como no bloco do VS Code acima.
+
 ### 3. Pergunte
 
 "Quais projetos eu tenho no Taiga?" Não é preciso citar o nome de uma tool. Mais pedidos em [Exemplos](#exemplos).
@@ -229,6 +241,10 @@ A maioria dos clientes lê um objeto `mcpServers` e aceita isto como está:
 - **Uma versão, até você escolher outra.** Os comandos desta página terminam em `@latest`, como fazem os READMEs
   de outros servidores MCP. Para decidir você mesmo quando mudar, escreva a versão no lugar,
   `@campos-codes/taiga-r2da-mcp@0.4.0`, onde quer que o nome do pacote apareça.
+- **Dois servidores, um para ler e outro para escrever.** Registre o servidor duas vezes no cliente, com dois
+  nomes: um como está, que só lê, e outro com `TAIGA_WRITE=1` (e `TAIGA_DELETE=1` também, se quiser). Deixe o
+  segundo desligado no cliente e ligue só quando precisar escrever. Um exemplo para o Claude Code está em
+  [Turn writing on](clients/claude-code.md#turn-writing-on).
 - **A partir do código.** Compile o servidor e informe ao cliente `node` como comando e o caminho absoluto de
   `dist/index.js` como argumento, no lugar de `npx`, `-y` e do nome do pacote:
 
@@ -664,6 +680,10 @@ O token **é a sua sessão no Taiga**: quem tem o token lê tudo o que você lê
   para o modelo.
 - Com `TAIGA_WRITE=1`, o que o modelo cria ou edita sai no seu nome. O servidor não pede, por conta própria, que
   você confirme uma criação ou uma edição: quem pede é o cliente. Leia o que o modelo propõe antes de permitir.
+- Um cliente que não declara `elicitation` nunca mostra a você a pergunta antes de uma exclusão. Nele, o código
+  da primeira chamada de `taiga_items_delete` não substitui a aprovação de ferramenta do seu cliente: as duas
+  chamadas podem passar em sequência sem pessoa no meio, e o controle é a aprovação do cliente. Não aprove
+  exclusões automaticamente.
 - Com `TAIGA_DELETE=1`, o que é excluído não volta: o Taiga não tem lixeira, e excluir uma história exclui as
   tarefas dela. A primeira chamada de `taiga_items_delete` só mostra o que seria excluído e devolve um código
   aleatório, que vale uma vez, por dez minutos e só para aquele item, como foi mostrado. Na segunda chamada, onde

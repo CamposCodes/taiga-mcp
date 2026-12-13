@@ -87,7 +87,7 @@ For the project scope, the documentation describes variable expansion in `.mcp.j
 }
 ```
 
-Each person then needs `TAIGA_TOKEN` in the environment Claude Code starts from. That is the opposite of what the
+Never write the token itself in `.mcp.json`: that file goes into the repository. Each person then needs `TAIGA_TOKEN` in the environment Claude Code starts from. That is the opposite of what the
 MCP security guide prefers (secrets per server, not in the shell), so choose the project scope only when sharing
 the configuration matters more.
 
@@ -122,6 +122,19 @@ Without `TAIGA_WRITE=1` the seven write tools do not exist for the model. With i
 `taiga_issues_create`, `taiga_issues_update` and `taiga_attachments_add` on an allow list if you want to see each
 change before it happens. How Claude Code asks permission for MCP tools is described in its permissions
 documentation, which was not read for this guide `[not verified]`.
+
+### Two servers: one to read, one to write
+
+To switch writing on only when you need it, register the server twice under two names, the second one with
+`TAIGA_WRITE=1` (and `TAIGA_DELETE=1` too, if you want it), and keep it switched off until the moment you write:
+
+```bash
+claude mcp add --env TAIGA_URL=https://taiga.example.com --env "TAIGA_TOKEN=<YOUR_TOKEN>" --transport stdio --scope local taiga -- npx -y @campos-codes/taiga-r2da-mcp@latest
+claude mcp add --env TAIGA_URL=https://taiga.example.com --env "TAIGA_TOKEN=<YOUR_TOKEN>" --env TAIGA_WRITE=1 --transport stdio --scope local taiga-write -- npx -y @campos-codes/taiga-r2da-mcp@latest
+```
+
+When the client does not start a server, run the `npx` command by hand in a terminal with the same variables to
+read the error. Never run `npx taiga-mcp`: that is another package on npm, by someone else.
 
 ## Turn deleting on
 
