@@ -729,6 +729,15 @@ executado à mão e nunca no CI. Veja [docs/testing.md](testing.md).
 Como compilar, testar e alterar o servidor, e o que uma versão nova exige: [docs/contributing.md](contributing.md). Para
 reportar uma falha de segurança, siga o [docs/security.md](security.md) e não abra uma issue pública.
 
+## Política de privacidade
+
+- O servidor roda na máquina do usuário, iniciado pelo cliente MCP.
+- Ele fala só com o Taiga de `TAIGA_URL`.
+- Não coleta nem envia telemetria.
+- O que as tools leem (projetos, histórias, tarefas, comentários, anexos) é entregue ao cliente MCP e segue para o provedor do modelo que o cliente usa.
+- Um anexo aberto com `taiga_attachments_get` que não é imagem nem texto é gravado numa pasta temporária local. Imagens e textos vão direto ao cliente.
+- O token fica só na configuração do cliente, nas variáveis de ambiente do servidor.
+
 ## Licença
 
 Este projeto é distribuído sob a licença MIT: veja [LICENSE](../LICENSE).

@@ -717,6 +717,15 @@ in CI. See [docs/testing.md](testing.md).
 How to build, test and change the server, and what a release takes: [docs/contributing.md](contributing.md). To report a
 vulnerability, follow [docs/security.md](security.md) and do not open a public issue.
 
+## Privacy Policy
+
+- The server runs on your machine, started by your MCP client.
+- It talks only to the Taiga at `TAIGA_URL`.
+- It does not collect or send telemetry.
+- What the tools read (projects, stories, tasks, comments, attachments) goes to your MCP client, and from there to the model provider that your client uses.
+- An attachment opened with `taiga_attachments_get` that is neither an image nor text is saved to a local temporary folder. Images and text go straight to the client.
+- The token stays only in the configuration of your client, in the environment variables of the server.
+
 ## License
 
 This project is released under the MIT licence: see [LICENSE](../LICENSE).
