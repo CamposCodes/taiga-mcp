@@ -308,7 +308,7 @@ await scenario('taiga_projects_list gives the projects of the user', async () =>
   const list = await s.call('taiga_projects_list')
   assert.deepEqual(list.projects.map((p) => p.slug), ['my-project', 'locked-project'])
   assert.deepEqual(list.projects[0], { slug: 'my-project', name: 'My Project', description: 'Example project', private: true, admin: false, modules: { backlog: true, kanban: false, issues: true, wiki: true } })
-  assert.deepEqual(seen.at(-1).query, { member: '9', order_by: 'user_order', page_size: '200' })
+  assert.deepEqual(seen.at(-1).query, { member: '9', order_by: 'user_order' })
 })
 await scenario('taiga_projects_get gives the names the other tools accept, by slug or by id', async () => {
   const detail = await s.call('taiga_projects_get', { project: 'my-project' })
@@ -333,7 +333,7 @@ await scenario('A project that leaves values out is still answered', async () =>
 })
 await scenario('taiga_sprints_list counts the user stories and the points of each sprint, newest first', async () => {
   assert.deepEqual(await s.call('taiga_sprints_list', { project: 'my-project', closed: false }), { sprints: [{ name: 'Sprint 12', start: '2026-10-09', finish: '2026-10-16', closed: false, userStoriesOpen: 1, userStoriesClosed: 1, pointsTotal: 8, pointsClosed: 3 }, { name: 'Sprint 11', start: '2026-09-25', finish: '2026-10-08', closed: true, userStoriesOpen: 0, userStoriesClosed: 1, pointsTotal: 5, pointsClosed: 5 }, { name: 'Sprint sem data', closed: true, userStoriesOpen: 0, userStoriesClosed: 0, pointsTotal: 0, pointsClosed: 0 }] })
-  assert.deepEqual(seen.at(-1).query, { project: '32', closed: 'false', page_size: '200' })
+  assert.deepEqual(seen.at(-1).query, { project: '32', closed: 'false' })
 })
 await scenario('taiga_userstories_list turns names into the filters Taiga expects', async () => {
   const stories = await s.call('taiga_userstories_list', { project: 'my-project', status: 'concluído', assignee: 'Ana Rocha', closed: false, sprint: 'backlog', tag: 'api', text: 'pdf', page: 2, size: 10 })
@@ -382,7 +382,7 @@ await scenario('taiga_items_get gives a user story with its tasks, comments and 
 })
 await scenario('taiga_items_get gives a task with what is attached to it', async () => {
   const whole = await s.call('taiga_items_get', { project: 'my-project', ref: 13 })
-  assert.deepEqual(seen.at(-1).query, { project: '32', object_id: '200', page_size: '200' })
+  assert.deepEqual(seen.at(-1).query, { project: '32', object_id: '200' })
   assert.equal(whole.description, 'faça')
   assert.deepEqual(whole.attachments.map((a) => `${a.id} ${a.name} ${a.size}`), ['501 tela.png 4', '502 notas.txt 4', '503 antigo.csv 6', '504 laudo final.pdf 13'])
   assert.deepEqual([whole.attachments[0].description, whole.attachments[3].deprecated], ['print', true])

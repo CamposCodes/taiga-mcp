@@ -33,6 +33,8 @@ const MAX_IMAGE = 3.5 * 1024 * 1024;
 const MAX_TEXT = 50_000;
 const TIMEOUT = 120_000;
 const MAX_ANSWER = 32 * 1024 * 1024;
+const PAGE_SIZE = 1000;
+const MAX_PAGES = 50;
 const MAX_CALLS_PER_MINUTE = 120;
 const DELETE_WINDOW = 10 * 60_000;
 
@@ -98,6 +100,39 @@ class TaigaClient {
     return this.body(await this.request("GET", path, query), `GET ${path}`);
   }
 
+  async all(path: string, query: Record<string, unknown> = {}): Promise<any[]> {
+    const whole = await this.request("GET", path, query, undefined, { "x-disable-pagination": "True" });
+    const items = this.list(await this.body(whole, `GET ${path}`), path);
+    if (!this.morePages(whole, items.length)) {
+      return items;
+    }
+    const collected: any[] = [];
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const response = await this.request("GET", path, { ...query, page, page_size: PAGE_SIZE });
+      const chunk = this.list(await this.body(response, `GET ${path}`), path);
+      collected.push(...chunk);
+      if (!chunk.length || !this.morePages(response, collected.length)) {
+        return collected;
+      }
+    }
+    throw new Error(
+      `GET ${path} still had more after ${MAX_PAGES} pages of ${PAGE_SIZE}: the list was not read whole, so nothing was ` +
+        "answered from it.",
+    );
+  }
+
+  private morePages(response: Response, received: number): boolean {
+    const total = Number(response.headers.get("x-pagination-count"));
+    return Boolean(response.headers.get("x-pagination-next")) || (Number.isFinite(total) && total > received);
+  }
+
+  private list(data: unknown, path: string): any[] {
+    if (!Array.isArray(data)) {
+      throw new Error(`GET ${path} did not answer with a list.`);
+    }
+    return data;
+  }
+
   async send(method: "POST" | "PATCH" | "DELETE", path: string, payload?: unknown): Promise<any> {
     const response = await this.request(method, path, {}, payload);
     trail(`${method} ${path} ${response.status}`);
@@ -116,7 +151,13 @@ class TaigaClient {
     return limited(response, MAX_FILE, "The file of the attachment");
   }
 
-  private async request(method: string, path: string, query: Record<string, unknown>, payload?: unknown): Promise<Response> {
+  private async request(
+    method: string,
+    path: string,
+    query: Record<string, unknown>,
+    payload?: unknown,
+    extraHeaders: Record<string, string> = {},
+  ): Promise<Response> {
     const url = new URL(this.baseUrl + path);
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== "") {
@@ -131,6 +172,7 @@ class TaigaClient {
           Authorization: `Bearer ${this.token}`,
           Accept: "application/json",
           ...(payload === undefined || form ? {} : { "Content-Type": "application/json" }),
+          ...extraHeaders,
         },
         body: payload === undefined ? undefined : form ? payload : JSON.stringify(payload),
         signal: AbortSignal.timeout(TIMEOUT),
@@ -440,11 +482,11 @@ async function idOf(client: TaigaClient, p: any, ref: number, kind: Kind): Promi
 }
 
 function attachmentsOf(client: TaigaClient, p: any, kind: Kind, id: number): Promise<any[]> {
-  return client.get(`/${KINDS[kind].path}/attachments`, { project: p.id, object_id: id, page_size: 200 });
+  return client.all(`/${KINDS[kind].path}/attachments`, { project: p.id, object_id: id });
 }
 
 async function tasksOf(client: TaigaClient, p: any, id: number) {
-  const tasks: any[] = await client.get("/tasks", { project: p.id, user_story: id, page_size: 200 });
+  const tasks: any[] = await client.all("/tasks", { project: p.id, user_story: id });
   return tasks.map((task) => {
     const { ref, subject, status, closed, assignees } = summary(p, "task", task);
     return { ref, subject, status, closed, assignees };
@@ -555,7 +597,7 @@ async function linksOf(client: TaigaClient, p: any, slug: string): Promise<any[]
   if (!can(p, "view_wiki_links")) {
     return undefined;
   }
-  const links: any[] = await client.get("/wiki-links", { project: p.id });
+  const links: any[] = await client.all("/wiki-links", { project: p.id });
   return links.filter((link) => link.href === slug);
 }
 
@@ -631,7 +673,7 @@ function registerTools(server: McpServer, client: TaigaClient) {
     () =>
       run(async () => {
         const me = await client.get("/users/me");
-        const projects: any[] = await client.get("/projects", { member: me.id, order_by: "user_order", page_size: 200 });
+        const projects: any[] = await client.all("/projects", { member: me.id, order_by: "user_order" });
         return {
           projects: projects.map((p) => ({
             slug: p.slug,
@@ -724,7 +766,7 @@ function registerTools(server: McpServer, client: TaigaClient) {
       run(async () => {
         const p = await loadProject(client, project);
         const startOf = (m: any) => String(m.estimated_start ?? "");
-        const sprints: any[] = (await client.get("/milestones", { project: p.id, closed, page_size: 200 })).sort((a: any, b: any) => startOf(b).localeCompare(startOf(a)));
+        const sprints: any[] = (await client.all("/milestones", { project: p.id, closed })).sort((a: any, b: any) => startOf(b).localeCompare(startOf(a)));
         return {
           sprints: sprints.map((m) => {
             const stories: any[] = m.user_stories ?? [];
@@ -828,6 +870,11 @@ function registerTools(server: McpServer, client: TaigaClient) {
         taskList: z.array(z.object({ ref: z.number(), subject: z.string(), status: text, closed: z.boolean(), assignees: z.array(z.string()) })).optional(),
         commentList: z.array(z.object({ when: text, who: text, body: z.string() })).optional(),
         history: z.array(z.object({ when: text, who: text, changed: z.array(z.string()), comment: z.string().optional() })).optional(),
+        historyTruncated: z
+          .boolean()
+          .optional()
+          .describe("true when Taiga has more history entries than the 1,000 read: commentList and history leave the rest out"),
+        historyTotal: z.number().optional().describe("How many history entries Taiga has, given with historyTruncated"),
       }),
       annotations: READ,
     },
@@ -854,7 +901,11 @@ function registerTools(server: McpServer, client: TaigaClient) {
           result.taskList = await tasksOf(client, p, id);
         }
         if (include.length) {
-          const entries: any[] = await client.get(`/history/${KINDS[kind].history}/${id}`, { page_size: 1000 });
+          const { total: historyTotal, items: entries } = await client.page(`/history/${KINDS[kind].history}/${id}`, { page_size: 1000 });
+          if (historyTotal > entries.length) {
+            result.historyTruncated = true;
+            result.historyTotal = historyTotal;
+          }
           if (include.includes("comments")) {
             result.commentList = entries
               .filter((entry) => entry.comment && !entry.delete_comment_date)
@@ -914,7 +965,7 @@ function registerTools(server: McpServer, client: TaigaClient) {
     ({ project }) =>
       run(async () => {
         const p = await loadProject(client, project);
-        const pages: any[] = await client.get("/wiki", { project: p.id });
+        const pages: any[] = await client.all("/wiki", { project: p.id });
         return {
           pages: pages.map((page) => ({ slug: page.slug, modifiedAt: page.modified_date, modifiedBy: who(p, page.last_modifier), characters: page.content.length })),
         };

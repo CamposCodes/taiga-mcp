@@ -19,6 +19,15 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   `_meta["anthropic/requiresUserInteraction"]: true`, so Claude Code asks the user on every call, even in a mode
   that approves by itself. `taiga_sprints_update` is marked as destructive: it overwrites the name and the days.
 
+### Fixed
+
+- Lists the server reads for itself come whole: the wiki pages and their side menu links, which Taiga cut at 30,
+  and the projects, the sprints, the tasks of a user story and the attachments of an item, cut at 200. The server
+  asks Taiga with `x-disable-pagination` and, where pages still come, reads them all. A deletion preview of a user
+  story therefore shows every task that goes with it.
+- `taiga_items_get` says when the history of an item has more than the 1,000 entries it reads: `historyTruncated`
+  and `historyTotal`.
+
 ### Documentation
 
 - A Privacy Policy section in both READMEs: the server runs on your machine, talks only to `TAIGA_URL`, sends no
