@@ -306,7 +306,8 @@ write left, for the next edit.
   `A description or the tags replace what #13 has now: read it with taiga_items_get and give its version, so that a change somebody made in the meantime is not lost.`
 - With a version that is not the current one, because somebody changed the task after it was read, nothing is
   changed either:
-  `#13 changed since version 6: it is at version 7 now. Read it again with taiga_items_get, look at what changed and send the edit with the new version.`
+  `#13 changed since you read it (you sent version 6). Read it again with taiga_items_get, look at what changed and send the edit with the version it gives.`
+  For a wiki page the message names `taiga_wiki_get`.
 - A move, an assignee, a due date, a block or a comment loses nothing, so it needs no `version`.
 - To add to a description, the model sends the complete text: what it read plus what is new.
 
@@ -491,12 +492,13 @@ can be a task with no user story, in the row of a sprint: `taiga_tasks_create` w
 | `#12 is not a task: it is a user story.` | The tool that was called is for another kind of item | Nothing: the model calls the tool of the right kind |
 | `A task needs a user story or a sprint` | A task was asked for with neither | Say which user story or sprint it goes to |
 | `A description or the tags replace what #13 has now: ...` | The model sent a new description or new tags without the version of the item | Nothing: the model reads the item with `taiga_items_get` and sends the edit again with its `version` |
-| `#13 changed since version 6: it is at version 7 now. ...` | Somebody changed the item after the model read it | The model reads the item again. Check that the new text keeps what the other person changed |
+| `#13 changed since you read it (you sent version 6). ...` | Somebody changed the item after the model read it (for a wiki page: `taiga_wiki_get`) | The model reads the item again. Check that the new text keeps what the other person changed |
 | A version error from Taiga on an edit | Someone changed the item at the same moment | Ask again: the server reads the item again on every edit |
 | `"deleted": false` with `The user did not approve the deletion: ...` | You answered no to the question before a deletion, or closed it | Nothing was deleted. Ask for the deletion again if you want it |
 | `... is not sent: it looks like a credential or a configuration file ...` | The path is on the deny list of `taiga_attachments_add` | If the file really is to be sent, copy it to another place under another name, as the message says |
 | `403` or `404 ... on the file of the attachment` | The address of the file expired, or files are not served without a login | Ask again. If it repeats, your Taiga serves files in a way this server does not handle: open an issue |
 | `Too many calls: ...` | More than 120 tool calls in a minute | Wait the seconds the message says |
 
-To see the server start outside a client, run `npx -y @campos-codes/taiga-r2da-mcp@latest` with the two variables set: it prints the
-address, the user and whether it writes, or the reason it stopped.
+To see the server start outside a client, run the `npx` command of your configuration by hand in a terminal, with
+the same variables, `npx -y @campos-codes/taiga-r2da-mcp@latest`: it prints the address, the user and whether it
+writes, or the reason it stopped. Never run `npx taiga-mcp`: that is another package on npm, by someone else.

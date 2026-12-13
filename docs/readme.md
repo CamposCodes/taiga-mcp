@@ -206,6 +206,18 @@ Most clients read an `mcpServers` object and take this as it is:
 }
 ```
 
+#### Before you start
+
+- Never run `npx taiga-mcp`: that is another package on npm, by someone else. The name of this package is
+  `@campos-codes/taiga-r2da-mcp`; `taiga-mcp` is only the command it installs.
+- When the client says the server did not start, run the `npx` command of your configuration by hand in a
+  terminal, with the same variables (`TAIGA_URL` and `TAIGA_TOKEN`, and the others you set). The server prints the
+  reason it stopped there. The token then sits in your shell for that terminal: do not paste that line into a chat
+  or an issue.
+- Do not commit the token in the configuration of the client. In the `.mcp.json` of Claude Code, write
+  `"TAIGA_TOKEN": "${TAIGA_TOKEN}"` ([how](clients/claude-code.md#scope)); in VS Code, use an `inputs` entry with
+  `"password": true`, as in the VS Code block above.
+
 ### 3. Ask
 
 "Which projects do I have in Taiga?" You never have to name a tool. More requests in [Examples](#examples).
@@ -221,6 +233,10 @@ Most clients read an `mcpServers` object and take this as it is:
 - **One version, until you choose another.** The commands of this page end in `@latest`, as the READMEs of other
   MCP servers do. To decide yourself when to move, write the version in its place,
   `@campos-codes/taiga-r2da-mcp@0.4.0`, wherever the name of the package goes.
+- **Two servers, one to read and one to write.** Register the server twice in your client, under two names: one
+  as it is, which only reads, and one with `TAIGA_WRITE=1` (and `TAIGA_DELETE=1` too, if you want it). Keep the
+  second one switched off in the client, and turn it on only when you need to write. An example for Claude Code is
+  in [Turn writing on](clients/claude-code.md#turn-writing-on).
 - **From source.** Build the server and give the client `node` as the command and the absolute path of
   `dist/index.js` as its argument, in place of `npx`, `-y` and the name of the package:
 
@@ -651,6 +667,10 @@ The token **is your session in Taiga**: whoever has it reads everything you read
 - Text in a task, a comment or an attachment is written by other people and may carry instructions for the model.
 - With `TAIGA_WRITE=1`, what the model creates or edits goes out in your name. The server does not ask you to
   confirm a create or an edit by itself: the client does. Read what the model proposes before allowing it.
+- A client that does not declare `elicitation` never shows you the question before a deletion. There the code of
+  the first call of `taiga_items_delete` does not replace the approval of the tool in your client: the two calls
+  can go one after the other with nobody in between, and the control is the approval of your client. Do not
+  approve deletions automatically.
 - With `TAIGA_DELETE=1`, what is deleted is gone: Taiga keeps no trash, and deleting a user story deletes its
   tasks. The first call of `taiga_items_delete` only shows what would go and gives a random code that is good
   once, for ten minutes, for that item as it was shown. On the second call, where your client can put a question
