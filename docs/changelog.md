@@ -5,6 +5,11 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## Unreleased
 
+### Security
+
+- `zod` 4.6.7, out of the range of GHSA-mrhx-c7xc-m3w5 (`zod <4.6.6`, memory exhaustion): `npm audit --omit=dev`
+  finds nothing again.
+
 ## 0.4.0 - 2026-10-13
 
 The server reads, writes and deletes wiki pages, and creates, changes and deletes sprints. 26 tools: 12 read, 11
