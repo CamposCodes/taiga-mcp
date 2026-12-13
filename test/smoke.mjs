@@ -21,7 +21,8 @@ const project = {
 }
 const locked = { ...project, id: 33, slug: 'locked-project', name: 'Locked', my_permissions: ['view_us', 'view_tasks', 'view_issues', 'add_task', 'comment_us', 'comment_task', 'modify_issue'], members: [{ id: 66, username: 'zeca', full_name_display: 'ana', role_name: 'Guest' }, ...project.members, { id: 10, username: 'bia', full_name: 'Bia Lima', role_name: 'Guest' }, { id: 67, username: 'bia2', full_name: 'Bia Lima', role_name: 'Guest' }], milestones: [] }
 const bare = { id: 34, slug: 'bare-project', name: 'Bare', members: [] }
-const projects = { 'my-project': project, 'locked-project': locked, 'bare-project': bare }
+const big = { ...project, id: 35, slug: 'big-project', name: 'Big Project', members: [], milestones: [] }
+const projects = { 'my-project': project, 'locked-project': locked, 'bare-project': bare, 'big-project': big }
 
 const us = { id: 100, ref: 12, subject: 'História', status: 1, status_extra_info: { name: 'A fazer', is_closed: false }, is_closed: false, milestone: 3, assigned_to: 9, assigned_users: [9], total_points: 5, tags: [['api', '#fff']], due_date: null, is_blocked: false, blocked_note: '', total_comments: 2, created_date: '2026-10-01T12:00:00Z', modified_date: '2026-10-09T15:30:00Z', finish_date: null }
 const task = { id: 200, ref: 13, subject: 'Tarefa', status: 12, status_extra_info: { name: 'Em andamento', is_closed: false }, is_closed: false, milestone: 3, assigned_to: null, user_story: 100, user_story_extra_info: { id: 100, ref: 12, subject: 'História' }, tags: [], due_date: '2026-10-15', is_blocked: true, blocked_note: 'espera', total_comments: 0, created_date: '2026-10-01T12:00:00Z', modified_date: '2026-10-09T15:30:00Z', finished_date: null }
@@ -32,6 +33,12 @@ const wiki = {
   702: { id: 702, project: 32, slug: 'guia', content: 'x'.repeat(100), version: 1, owner: 9, last_modifier: 77, created_date: '2026-10-02T12:00:00Z', modified_date: '2026-10-02T12:00:00Z' },
   704: { id: 704, project: 33, slug: 'solta', content: '', version: 1, owner: null, last_modifier: null, created_date: '2026-10-03T12:00:00Z', modified_date: '2026-10-03T12:00:00Z' },
 }
+for (let n = 1; n <= 31; n++) wiki[9000 + n] = { id: 9000 + n, project: 35, slug: `pagina-${n}`, content: `Texto ${n}`, version: 1, owner: 9, last_modifier: 9, created_date: '2026-10-04T12:00:00Z', modified_date: '2026-10-04T12:00:00Z' }
+const bigLinks = Array.from({ length: 31 }, (_, n) => ({ id: 9501 + n, project: 35, title: `Menu ${n + 1}`, href: `pagina-${n + 1}`, order: n + 1 }))
+const bigTasks = Array.from({ length: 201 }, (_, n) => ({ ...task, id: 3000 + n, ref: 2000 + n, subject: `Tarefa ${n + 1}`, user_story: 1000 }))
+const bigHistory = Array.from({ length: 1001 }, (_, n) => ({ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: '', delete_comment_date: null, values_diff: { status: [String(n), String(n + 1)] } }))
+const bigAttachments = Array.from({ length: 2500 }, (_, n) => ({ id: 20000 + n, name: `anexo-${n + 1}.txt`, size: 1, url: 'http://127.0.0.1/media/notas.txt', description: '', is_deprecated: false, created_date: '2026-10-01T12:00:00Z' }))
+let ignoreDisablePagination = false
 let sprintStories = 1
 
 const media = {
@@ -57,13 +64,15 @@ const routes = {
   'GET /projects/by_slug': (q) => (q.get('slug') === 'expired' ? answer(401, { _error_message: 'no' }) : projects[q.get('slug')] ?? answer(404, { detail: 'No Project matches the given query.' })),
   'GET /milestones': (q) => (q.get('project') === '34' ? answer(502, 'Bad Gateway') : q.get('project') === '33' ? [{ name: 'Sprint vazio', closed: true }] : [{ name: 'Sprint sem data', closed: true, total_points: 0, closed_points: 0, user_stories: [] }, { name: 'Sprint 11', estimated_start: '2026-09-25', estimated_finish: '2026-10-08', closed: true, total_points: 5, closed_points: 5, user_stories: [{ is_closed: true }] }, { name: 'Sprint 12', estimated_start: '2026-10-09', estimated_finish: '2026-10-16', closed: false, total_points: 8, closed_points: 3, user_stories: [{ is_closed: true }, { is_closed: false }] }]),
   'GET /userstories': (q) => (q.get('project') === '34' ? answer(200, sparse) : Array.from({ length: 77 }, () => us)),
-  'GET /tasks': (q) => (q.get('project') === '34' ? [{ id: 402, ref: 22, subject: 'Sem história', status: 11 }] : oneMoreTask ? [task, { ...task, id: 202, ref: 18, subject: 'Outra tarefa' }] : [task]),
+  'GET /tasks': (q) => (q.get('project') === '35' ? bigTasks : q.get('project') === '34' ? [{ id: 402, ref: 22, subject: 'Sem história', status: 11 }] : oneMoreTask ? [task, { ...task, id: 202, ref: 18, subject: 'Outra tarefa' }] : [task]),
   'GET /issues': () => [issue],
-  'GET /resolver': (q) => ({ project: 32, ...refs[q.get('ref')] }),
+  'GET /resolver': (q) => (q.get('project') === 'big-project' ? { project: 35, us: 1000 } : { project: 32, ...refs[q.get('ref')] }),
+  'GET /userstories/1000': () => ({ ...us, id: 1000, ref: 500, subject: 'História grande', version: 3, description: '', owner_extra_info: { username: 'ana' } }),
+  'GET /history/userstory/1000': () => bigHistory,
   'GET /userstories/100': () => ({ ...us, description: 'texto', version: version.us, owner_extra_info: { username: 'ana' } }),
   'GET /tasks/200': () => ({ ...task, subject: brokenSubject ? 'Tarefa\r\nquebrada' : task.subject, description: 'faça', version: version.task, owner_extra_info: { username: 'ana' } }),
   'GET /issues/300': () => ({ ...issue, description: null, version: version.issue }),
-  'GET /userstories/attachments': () => [],
+  'GET /userstories/attachments': (q) => (q.get('object_id') === '1000' ? bigAttachments : []),
   'GET /tasks/attachments': () => [attached(501, 'tela.png', '/media/tela.png', { description: 'print' }), attached(502, 'notas.txt', '/media/notas.txt'), attached(503, 'antigo.csv', '/media/antigo.csv'), attached(504, 'laudo final.pdf', '/media/laudo.pdf', { is_deprecated: true })],
   'GET /issues/attachments': () => [
     { ...attached(601, 'proibido.txt', '/media/notas.txt'), url: `${base}/media/notas.txt` },
@@ -89,7 +98,9 @@ const routes = {
   'POST /wiki': (sent) => (sent.slug === 'home' ? answer(400, { __all__: ['Wiki page with this Project and Slug already exists.'] }) : { id: 703, project: sent.project, slug: sent.slug, content: sent.content, version: 1, owner: 9, last_modifier: 9, created_date: '2026-10-10T12:00:00Z', modified_date: '2026-10-10T12:00:00Z' }),
   'PATCH /wiki/701': (sent) => (sent.version === wiki[701].version ? { ...wiki[701], content: sent.content, version: sent.version + 1 } : answer(400, { version: ['The version parameter is not valid'] })),
   'DELETE /wiki/701': () => answer(204, ''),
-  'GET /wiki-links': (q) => (q.get('project') === '32' ? [{ id: 801, project: 32, title: 'Início', href: 'home', order: 1 }, { id: 802, project: 32, title: 'Fora', href: 'fora', order: 2 }] : []),
+  'DELETE /wiki/9031': () => answer(204, ''),
+  'DELETE /wiki-links/9531': () => answer(204, ''),
+  'GET /wiki-links': (q) => (q.get('project') === '35' ? bigLinks : q.get('project') === '32' ? [{ id: 801, project: 32, title: 'Início', href: 'home', order: 1 }, { id: 802, project: 32, title: 'Fora', href: 'fora', order: 2 }] : []),
   'POST /wiki-links': (sent) => (sent.href === 'sem-link' ? answer(400, { href: ['This field is wrong.'] }) : { id: 803, ...sent, order: 3 }),
   'DELETE /wiki-links/801': () => answer(204, ''),
   'POST /userstories': (sent) => ({ ...us, id: 101, ref: 16, subject: sent.subject }),
@@ -125,7 +136,7 @@ const fake = createServer(async (req, res) => {
   const reply = ({ status, body: data, headers }) => {
     let all = { 'Content-Type': 'application/json', ...headers }
     let payload = data
-    const paginationDisabled = String(req.headers['x-disable-pagination'] ?? '').toLowerCase() === 'true'
+    const paginationDisabled = String(req.headers['x-disable-pagination'] ?? '').toLowerCase() === 'true' && !ignoreDisablePagination
     if (status === 200 && Array.isArray(data) && !paginationDisabled) {
       const pageSize = Math.min(Math.max(Number.parseInt(url.searchParams.get('page_size') ?? '30', 10) || 30, 1), 1000)
       const rawPage = url.searchParams.get('page') ?? '1'
@@ -404,6 +415,14 @@ await scenario('A text that is cut says so, with its real length', async () => {
 await scenario('A number that is no item of the project is refused', async () => {
   assert.match((await s.call('taiga_items_get', { project: 'my-project', ref: 99 })).error, /#99 is not a user story, task or issue of my-project\./)
 })
+await scenario('taiga_items_get says when the history goes past the 1,000 entries it reads, and says nothing when it does not', async () => {
+  const long = await s.call('taiga_items_get', { project: 'big-project', ref: 500, include: ['history'] })
+  assert.deepEqual([long.historyTruncated, long.historyTotal, long.history.length], [true, 1001, 1000])
+  assert.deepEqual(seen.filter((r) => r.path === '/api/v1/history/userstory/1000').at(-1).query, { page_size: '1000' })
+  const short = await s.call('taiga_items_get', { project: 'my-project', ref: 12, include: ['comments', 'history'] })
+  assert.ok(short.history.length > 0 && !('historyTruncated' in short) && !('historyTotal' in short))
+  assert.ok(!('historyTruncated' in await s.call('taiga_items_get', { project: 'big-project', ref: 500 })))
+})
 await scenario('taiga_search finds items and wiki pages', async () => {
   const found = await s.call('taiga_search', { project: 'my-project', text: 'x' })
   assert.deepEqual(seen.at(-1).query, { project: '32', text: 'x' })
@@ -419,6 +438,10 @@ await scenario('taiga_wiki_list and taiga_wiki_get read the wiki pages of a proj
   assert.match((await s.call('taiga_wiki_get', { project: 'my-project', slug: 'secreta' })).error, /^Taiga refused GET \/wiki\/by_slug: the current user does not have the permission for it\./)
   assert.deepEqual(await s.call('taiga_wiki_list', { project: 'locked-project' }), { pages: [{ slug: 'solta', modifiedAt: '2026-10-03T12:00:00Z', modifiedBy: null, characters: 0 }] })
   assert.deepEqual(await s.call('taiga_wiki_list', { project: 'bare-project' }), { pages: [] })
+})
+await scenario('taiga_wiki_list lists a wiki of 31 pages, one more than Taiga gives by default', async () => {
+  const listed = await s.call('taiga_wiki_list', { project: 'big-project' })
+  assert.deepEqual(listed.pages.map((page) => page.slug), Array.from({ length: 31 }, (_, n) => `pagina-${n + 1}`))
 })
 
 const mediaFrom = seen.length
@@ -858,6 +881,37 @@ await scenario('taiga_sprints_delete shows the sprint and its user stories first
   assert.equal((await d.call('taiga_sprints_delete', { project: 'my-project', sprint: '3', confirm: again.confirm })).deleted, true)
   assert.deepEqual([seen.at(-1).method, seen.at(-1).path], ['DELETE', '/api/v1/milestones/3'])
   assert.match((await d.call('taiga_sprints_delete', { project: 'locked-project', sprint: 'x' })).error, /permission to delete a sprint in locked-project: your role lacks the Taiga permission delete_milestone/)
+})
+await scenario('A wiki page whose link is the 31st of the project shows it as its menu, and loses it when it is deleted', async () => {
+  const before = seen.length
+  assert.equal((await d.call('taiga_wiki_get', { project: 'big-project', slug: 'pagina-31' })).menu, 'Menu 31')
+  const shown = await d.call('taiga_wiki_delete', { project: 'big-project', slug: 'pagina-31' })
+  assert.deepEqual([shown.deleted, shown.page.menu], [false, 'Menu 31'])
+  assert.deepEqual(sent(before), [])
+  assert.equal((await d.call('taiga_wiki_delete', { project: 'big-project', slug: 'pagina-31', confirm: shown.confirm })).deleted, true)
+  assert.deepEqual(sent(before).map((r) => `${r.method} ${r.path}`), ['DELETE /api/v1/wiki/9031', 'DELETE /api/v1/wiki-links/9531'])
+})
+await scenario('The first call of taiga_items_delete shows all the 201 tasks of a user story', async () => {
+  const before = seen.length
+  const shown = await d.call('taiga_items_delete', { project: 'big-project', ref: 500 })
+  assert.equal(shown.deleted, false)
+  assert.equal(shown.tasksDeletedWithIt.length, 201)
+  assert.deepEqual([shown.tasksDeletedWithIt[0], shown.tasksDeletedWithIt[200]], ['#2000 Tarefa 1', '#2200 Tarefa 201'])
+  assert.deepEqual(sent(before), [])
+})
+await scenario('A Taiga that ignores x-disable-pagination is read page by page, with 1,000 to a page, and the list still comes whole', async () => {
+  ignoreDisablePagination = true
+  try {
+    const before = seen.length
+    assert.equal((await d.call('taiga_wiki_list', { project: 'big-project' })).pages.length, 31)
+    const item = await d.call('taiga_items_get', { project: 'big-project', ref: 500 })
+    assert.deepEqual([item.attachments.length, item.taskList.length], [2500, 201])
+    const asked = (path) => seen.slice(before).filter((r) => r.path === path).map((r) => [r.query.page, r.query.page_size])
+    assert.deepEqual(asked('/api/v1/wiki'), [[undefined, undefined], ['1', '1000']])
+    assert.deepEqual(asked('/api/v1/userstories/attachments'), [[undefined, undefined], ['1', '1000'], ['2', '1000'], ['3', '1000']])
+  } finally {
+    ignoreDisablePagination = false
+  }
 })
 await scenario('A role that may not delete is told so on the first call, with what it may do instead', async () => {
   assert.equal(d.stderr().split('\n').filter((line) => /Z DELETE \/(tasks\/200|userstories\/100|issues\/300) 204$/.test(line)).length, 3)
