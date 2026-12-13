@@ -22,7 +22,12 @@ const project = {
 const locked = { ...project, id: 33, slug: 'locked-project', name: 'Locked', my_permissions: ['view_us', 'view_tasks', 'view_issues', 'add_task', 'comment_us', 'comment_task', 'modify_issue'], members: [{ id: 66, username: 'zeca', full_name_display: 'ana', role_name: 'Guest' }, ...project.members, { id: 10, username: 'bia', full_name: 'Bia Lima', role_name: 'Guest' }, { id: 67, username: 'bia2', full_name: 'Bia Lima', role_name: 'Guest' }], milestones: [] }
 const bare = { id: 34, slug: 'bare-project', name: 'Bare', members: [] }
 const big = { ...project, id: 35, slug: 'big-project', name: 'Big Project', members: [], milestones: [] }
-const projects = { 'my-project': project, 'locked-project': locked, 'bare-project': bare, 'big-project': big }
+const noLinks = { ...project, id: 36, slug: 'nolinks-project', name: 'No Links', members: [], milestones: [], my_permissions: ALL.filter((name) => name !== 'view_wiki_links') }
+const twoLinks = { ...project, id: 37, slug: 'twolinks-project', name: 'Two Links', members: [], milestones: [] }
+const noMenu = { ...project, id: 38, slug: 'nomenu-project', name: 'No Menu', members: [], milestones: [] }
+const endless = { ...project, id: 39, slug: 'endless-project', name: 'Endless', members: [], milestones: [] }
+const notAList = { ...project, id: 40, slug: 'notalist-project', name: 'Not A List', members: [], milestones: [] }
+const projects = { 'my-project': project, 'locked-project': locked, 'bare-project': bare, 'big-project': big, 'nolinks-project': noLinks, 'twolinks-project': twoLinks, 'nomenu-project': noMenu, 'endless-project': endless, 'notalist-project': notAList }
 
 const us = { id: 100, ref: 12, subject: 'História', status: 1, status_extra_info: { name: 'A fazer', is_closed: false }, is_closed: false, milestone: 3, assigned_to: 9, assigned_users: [9], total_points: 5, tags: [['api', '#fff']], due_date: null, is_blocked: false, blocked_note: '', total_comments: 2, created_date: '2026-10-01T12:00:00Z', modified_date: '2026-10-09T15:30:00Z', finish_date: null }
 const task = { id: 200, ref: 13, subject: 'Tarefa', status: 12, status_extra_info: { name: 'Em andamento', is_closed: false }, is_closed: false, milestone: 3, assigned_to: null, user_story: 100, user_story_extra_info: { id: 100, ref: 12, subject: 'História' }, tags: [], due_date: '2026-10-15', is_blocked: true, blocked_note: 'espera', total_comments: 0, created_date: '2026-10-01T12:00:00Z', modified_date: '2026-10-09T15:30:00Z', finished_date: null }
@@ -34,6 +39,7 @@ const wiki = {
   704: { id: 704, project: 33, slug: 'solta', content: '', version: 1, owner: null, last_modifier: null, created_date: '2026-10-03T12:00:00Z', modified_date: '2026-10-03T12:00:00Z' },
 }
 for (let n = 1; n <= 31; n++) wiki[9000 + n] = { id: 9000 + n, project: 35, slug: `pagina-${n}`, content: `Texto ${n}`, version: 1, owner: 9, last_modifier: 9, created_date: '2026-10-04T12:00:00Z', modified_date: '2026-10-04T12:00:00Z' }
+for (const [id, projectId, slug] of [[9041, 36, 'sem-menu'], [9051, 37, 'dupla'], [9061, 38, 'avulsa']]) wiki[id] = { id, project: projectId, slug, content: `Texto ${slug}`, version: 1, owner: 9, last_modifier: 9, created_date: '2026-10-04T12:00:00Z', modified_date: '2026-10-04T12:00:00Z' }
 const bigLinks = Array.from({ length: 31 }, (_, n) => ({ id: 9501 + n, project: 35, title: `Menu ${n + 1}`, href: `pagina-${n + 1}`, order: n + 1 }))
 const bigTasks = Array.from({ length: 201 }, (_, n) => ({ ...task, id: 3000 + n, ref: 2000 + n, subject: `Tarefa ${n + 1}`, user_story: 1000 }))
 const bigHistory = Array.from({ length: 1001 }, (_, n) => ({ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: '', delete_comment_date: null, values_diff: { status: [String(n), String(n + 1)] } }))
@@ -41,6 +47,7 @@ const bigAttachments = Array.from({ length: 2500 }, (_, n) => ({ id: 20000 + n, 
 let ignoreDisablePagination = false
 let sprintStories = 1
 let wikiDeleteFailure
+let twoLinksFailure = 'second link'
 
 const media = {
   '/media/tela.png': Buffer.from([0x89, 0x50, 0x4e, 0x47]),
@@ -94,14 +101,20 @@ const routes = {
   'POST /milestones': (sent) => (sent.name === 'Sprint 12' ? answer(400, { name: ['Name duplicated for the project'] }) : { id: 4, name: sent.name, slug: 'sprint-13', estimated_start: sent.estimated_start, estimated_finish: sent.estimated_finish, closed: false, modified_date: '2026-10-10T12:00:00Z', user_stories: [] }),
   'PATCH /milestones/3': (sent) => (sent.estimated_start && !sent.estimated_finish && sent.estimated_start > '2026-10-16' ? answer(400, { __all__: ['The estimated start must be previous to the estimated finish.'] }) : { ...routes['GET /milestones/3'](), ...sent }),
   'DELETE /milestones/3': () => answer(204, ''),
-  'GET /wiki': (q) => Object.values(wiki).filter((page) => String(page.project) === q.get('project')),
+  'GET /wiki': (q) => (q.get('project') === '39' ? answer(200, [wiki[9041]], { 'x-pagination-next': `${base}/api/v1/wiki?project=39&page=2` }) : q.get('project') === '40' ? { detail: 'not a list' } : Object.values(wiki).filter((page) => String(page.project) === q.get('project'))),
   'GET /wiki/by_slug': (q) => (q.get('slug') === 'secreta' ? answer(403, { _error_message: 'You do not have permission to perform this action.' }) : Object.values(wiki).find((page) => String(page.project) === q.get('project') && page.slug === q.get('slug')) ?? answer(404, { _error_message: 'No WikiPage matches the given query.' })),
   'POST /wiki': (sent) => (sent.slug === 'home' ? answer(400, { __all__: ['Wiki page with this Project and Slug already exists.'] }) : { id: 703, project: sent.project, slug: sent.slug, content: sent.content, version: 1, owner: 9, last_modifier: 9, created_date: '2026-10-10T12:00:00Z', modified_date: '2026-10-10T12:00:00Z' }),
   'PATCH /wiki/701': (sent) => (sent.version === wiki[701].version ? { ...wiki[701], content: sent.content, version: sent.version + 1 } : answer(400, { version: ['The version parameter is not valid'] })),
   'DELETE /wiki/701': () => answer(wikiDeleteFailure === 'page' ? 500 : 204, ''),
   'DELETE /wiki/9031': () => answer(204, ''),
+  'DELETE /wiki/9041': () => answer(204, ''),
+  'DELETE /wiki/9051': () => answer(twoLinksFailure === 'page' ? 500 : 204, ''),
+  'PATCH /wiki/9041': (sent) => ({ ...wiki[9041], content: sent.content, version: sent.version + 1 }),
+  'DELETE /wiki/9061': () => answer(500, ''),
+  'DELETE /wiki-links/9601': () => answer(204, ''),
+  'DELETE /wiki-links/9602': () => answer(twoLinksFailure === 'second link' ? 500 : 204, ''),
   'DELETE /wiki-links/9531': () => answer(204, ''),
-  'GET /wiki-links': (q) => (q.get('project') === '35' ? bigLinks : q.get('project') === '32' ? [{ id: 801, project: 32, title: 'Início', href: 'home', order: 1 }, { id: 802, project: 32, title: 'Fora', href: 'fora', order: 2 }] : []),
+  'GET /wiki-links': (q) => (q.get('project') === '35' ? bigLinks : q.get('project') === '37' ? [{ id: 9601, project: 37, title: 'Menu A', href: 'dupla', order: 1 }, { id: 9602, project: 37, title: 'Menu B', href: 'dupla', order: 2 }] : q.get('project') === '32' ? [{ id: 801, project: 32, title: 'Início', href: 'home', order: 1 }, { id: 802, project: 32, title: 'Fora', href: 'fora', order: 2 }] : []),
   'POST /wiki-links': (sent) => (sent.href === 'sem-link' ? answer(400, { href: ['This field is wrong.'] }) : sent.project === 32 && !project.my_permissions.includes('add_wiki_link') ? answer(403, { _error_message: 'You do not have permission to perform this action.' }) : { id: 803, ...sent, order: 3 }),
   'DELETE /wiki-links/801': () => answer(wikiDeleteFailure === 'link' ? 500 : 204, ''),
   'POST /userstories': (sent) => ({ ...us, id: 101, ref: 16, subject: sent.subject }),
@@ -138,7 +151,7 @@ const fake = createServer(async (req, res) => {
     let all = { 'Content-Type': 'application/json', ...headers }
     let payload = data
     const paginationDisabled = String(req.headers['x-disable-pagination'] ?? '').toLowerCase() === 'true' && !ignoreDisablePagination
-    if (status === 200 && Array.isArray(data) && !paginationDisabled) {
+    if (status === 200 && Array.isArray(data) && !paginationDisabled && !headers?.['x-pagination-next']) {
       const pageSize = Math.min(Math.max(Number.parseInt(url.searchParams.get('page_size') ?? '30', 10) || 30, 1), 1000)
       const rawPage = url.searchParams.get('page') ?? '1'
       const page = /^\d+$/.test(rawPage) ? Number(rawPage) : 0
@@ -931,6 +944,56 @@ await scenario('taiga_wiki_delete deletes the link before the page: a link that 
   } finally {
     wikiDeleteFailure = undefined
   }
+})
+await scenario('In a role without view_wiki_links the wiki page has no menu field, and its deletion neither reads nor deletes a link', async () => {
+  const before = seen.length
+  const page = await d.call('taiga_wiki_get', { project: 'nolinks-project', slug: 'sem-menu' })
+  assert.equal(page.slug, 'sem-menu')
+  assert.ok(!('menu' in page))
+  const shown = await d.call('taiga_wiki_delete', { project: 'nolinks-project', slug: 'sem-menu' })
+  assert.equal(shown.deleted, false)
+  assert.ok(!('menu' in shown.page))
+  assert.equal((await d.call('taiga_wiki_delete', { project: 'nolinks-project', slug: 'sem-menu', confirm: shown.confirm })).deleted, true)
+  assert.deepEqual(seen.slice(before).filter((r) => r.path.startsWith('/api/v1/wiki-links')), [])
+  assert.deepEqual(sent(before).map((r) => `${r.method} ${r.path}`), ['DELETE /api/v1/wiki/9041'])
+  const edited = await d.call('taiga_wiki_update', { project: 'nolinks-project', slug: 'sem-menu', content: 'novo', version: 1 })
+  assert.deepEqual([edited.version, edited.content, 'menu' in edited], [2, 'novo', false])
+  const created = await d.call('taiga_wiki_create', { project: 'nolinks-project', slug: 'nova', content: 'x' })
+  assert.deepEqual([created.slug, 'menu' in created], ['nova', true])
+  assert.deepEqual(seen.slice(before).filter((r) => r.method === 'GET' && r.path.startsWith('/api/v1/wiki-links')), [])
+})
+await scenario('A wiki page with two links in the menu loses both, and when the second fails the error says the first is gone', async () => {
+  const ask = async () => d.call('taiga_wiki_delete', { project: 'twolinks-project', slug: 'dupla', confirm: (await d.call('taiga_wiki_delete', { project: 'twolinks-project', slug: 'dupla' })).confirm })
+  const shown = await d.call('taiga_wiki_delete', { project: 'twolinks-project', slug: 'dupla' })
+  assert.equal(shown.page.menu, 'Menu A')
+  const before = seen.length
+  assert.match((await ask()).error, /^The wiki page "dupla" was not deleted: its link "Menu B" in the side menu of the wiki could not be deleted first: 500 Internal Server Error on DELETE \/wiki-links\/9602\. Before that its link "Menu A" was deleted\. The page was kept \(http:\/\/127\.0\.0\.1:\d+\/project\/twolinks-project\/wiki\/dupla\) /)
+  assert.deepEqual(sent(before).map((r) => `${r.method} ${r.path}`), ['DELETE /api/v1/wiki-links/9601', 'DELETE /api/v1/wiki-links/9602'])
+  assert.match(d.stderr(), /Z deletion of wiki page dupla in twolinks-project stopped: its link "Menu B" \(9602\) was not deleted, so the page was kept; before that its link "Menu A" was deleted$/m)
+  twoLinksFailure = 'page'
+  try {
+    const afterLinks = seen.length
+    assert.match((await ask()).error, /^The links "Menu A", "Menu B" were deleted from the side menu of the wiki, but deleting the wiki page "dupla" failed: 500 Internal Server Error on DELETE \/wiki\/9051\. The page may still be there /)
+    assert.deepEqual(sent(afterLinks).map((r) => `${r.method} ${r.path}`), ['DELETE /api/v1/wiki-links/9601', 'DELETE /api/v1/wiki-links/9602', 'DELETE /api/v1/wiki/9051'])
+    assert.match(d.stderr(), /Z deletion of wiki page dupla in twolinks-project failed after its links "Menu A", "Menu B" were deleted: the page may still be there$/m)
+  } finally {
+    twoLinksFailure = 'second link'
+  }
+})
+await scenario('A wiki page with no link whose deletion fails gives the error of Taiga as it came', async () => {
+  const shown = await d.call('taiga_wiki_delete', { project: 'nomenu-project', slug: 'avulsa' })
+  assert.equal(shown.page.menu, null)
+  const before = seen.length
+  assert.match((await d.call('taiga_wiki_delete', { project: 'nomenu-project', slug: 'avulsa', confirm: shown.confirm })).error, /^500 Internal Server Error on DELETE \/wiki\/9061$/)
+  assert.deepEqual(sent(before).map((r) => `${r.method} ${r.path}`), ['DELETE /api/v1/wiki/9061'])
+})
+await scenario('A list that never ends is not answered from, and an answer that is no list is refused', async () => {
+  const before = seen.length
+  assert.match((await d.call('taiga_wiki_list', { project: 'endless-project' })).error, /GET \/wiki still had more after 50 pages of 1000: the list was not read whole, so nothing was answered from it\./)
+  const asked = seen.slice(before).filter((r) => r.path === '/api/v1/wiki')
+  assert.equal(asked.length, 51)
+  assert.deepEqual([asked[1].query.page, asked[1].query.page_size, asked[50].query.page], ['1', '1000', '50'])
+  assert.match((await d.call('taiga_wiki_list', { project: 'notalist-project' })).error, /GET \/wiki did not answer with a list\./)
 })
 await scenario('The first call of taiga_items_delete shows all the 201 tasks of a user story', async () => {
   const before = seen.length

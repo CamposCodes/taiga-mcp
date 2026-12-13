@@ -131,19 +131,23 @@ Node 20 or newer. `npm run coverage` runs the scenarios itself, so in a hurry it
 | S77 | taiga_sprints_delete shows the sprint and its user stories first and deletes it only with the code | Deleting |
 | S78 | A wiki page whose link is the 31st of the project shows it as its menu, and loses it when it is deleted | Deleting |
 | S79 | taiga_wiki_delete deletes the link before the page: a link that fails keeps the page, and a page that fails after its link says the link is gone | Deleting |
-| S80 | The first call of taiga_items_delete shows all the 201 tasks of a user story | Deleting |
-| S81 | A Taiga that ignores x-disable-pagination is read page by page, with 1,000 to a page, and the list still comes whole | Deleting |
-| S82 | A role that may not delete is told so on the first call, with what it may do instead | Deleting |
-| S83 | A client that can ask its user is made to ask, and nothing is deleted without the yes given there | Deleting |
-| S84 | On the 2026-07-28 revision the question goes out in the answer and the yes comes in with the call made again | Deleting |
-| S85 | A line break in a subject or a name reaches neither the question put to the user nor a line of the trail | Deleting |
-| S86 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
-| S87 | Every answer that is data said the same as text and as structured content | Limits and documents |
-| S88 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
-| S89 | manifest.json of the Claude Desktop extension names this version, the four variables and the read tools | Limits and documents |
-| S90 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
-| S91 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
-| S92 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
+| S80 | In a role without view_wiki_links the wiki page has no menu field, and its deletion neither reads nor deletes a link | Deleting |
+| S81 | A wiki page with two links in the menu loses both, and when the second fails the error says the first is gone | Deleting |
+| S82 | A wiki page with no link whose deletion fails gives the error of Taiga as it came | Deleting |
+| S83 | A list that never ends is not answered from, and an answer that is no list is refused | Deleting |
+| S84 | The first call of taiga_items_delete shows all the 201 tasks of a user story | Deleting |
+| S85 | A Taiga that ignores x-disable-pagination is read page by page, with 1,000 to a page, and the list still comes whole | Deleting |
+| S86 | A role that may not delete is told so on the first call, with what it may do instead | Deleting |
+| S87 | A client that can ask its user is made to ask, and nothing is deleted without the yes given there | Deleting |
+| S88 | On the 2026-07-28 revision the question goes out in the answer and the yes comes in with the call made again | Deleting |
+| S89 | A line break in a subject or a name reaches neither the question put to the user nor a line of the trail | Deleting |
+| S90 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
+| S91 | Every answer that is data said the same as text and as structured content | Limits and documents |
+| S92 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
+| S93 | manifest.json of the Claude Desktop extension names this version, the four variables and the read tools | Limits and documents |
+| S94 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
+| S95 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
+| S96 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
 
 What the scenarios use, in the simulated Taiga:
 
@@ -152,6 +156,8 @@ What the scenarios use, in the simulated Taiga:
 | `my-project` | Every permission. User story #12, task #13 with four attachments, issue #14 with the attachments that go wrong |
 | `locked-project` | A role that may create tasks, comment on user stories and tasks, and edit issues: the refusals and their alternatives |
 | `big-project` | Every permission. A wiki of 31 pages and 31 links, user story #500 with 201 tasks, 2,500 attachments and 1,001 history entries |
+| `nolinks-project`, `twolinks-project`, `nomenu-project` | Every permission but view_wiki_links; a page with two links in the menu, the second of which fails to delete; a page with no link whose deletion fails |
+| `endless-project`, `notalist-project` | A wiki list that always says there is a next page; a wiki list answered with an object |
 | `bare-project` | A project that leaves out every value it may leave out, the list of permissions included; Taiga itself refuses the writes |
 
 ## Report of the last run
