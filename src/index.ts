@@ -1047,25 +1047,37 @@ function registerTools(server: McpServer, client: TaigaClient) {
     "taiga_search",
     {
       title: "Search a project",
-      description: "Finds user stories, tasks, issues and wiki pages of a project by words in their text.",
-      inputSchema: z.strictObject({ project, text: z.string().min(1).describe("Words to find") }),
+      description:
+        "Finds user stories, tasks, issues and wiki pages of a project by words in their text, up to limit of each kind. " +
+        "totals says how many of each kind Taiga found; when truncated is true, more words narrow it down.",
+      inputSchema: z.strictObject({
+        project,
+        text: z.string().min(1).describe("Words to find"),
+        limit: z.number().int().min(1).max(50).optional().describe("Most results of each kind, default 20"),
+      }),
       outputSchema: z.object({
         count,
+        totals: z.object({ userStories: z.number(), tasks: z.number(), issues: z.number(), wikiPages: z.number() }).describe("How many of each kind Taiga found"),
+        truncated: z.boolean().describe("true when some kind found more than limit: refine the words"),
         items: z.array(z.object({ type: z.enum(["us", "task", "issue"]), ref: z.number(), subject: z.string(), status: text })),
         wikiPages: z.array(z.string()).describe("Slugs of the wiki pages found"),
       }),
       annotations: READ,
     },
-    ({ project, text }) =>
+    ({ project, text, limit = 20 }) =>
       run(async () => {
         const p = await loadProject(client, project);
         const found = await client.get("/search", { project: p.id, text });
+        const lists = { userStories: found.userstories ?? [], tasks: found.tasks ?? [], issues: found.issues ?? [], wikiPages: found.wikipages ?? [] };
+        const totals = Object.fromEntries(Object.entries(lists).map(([kind, list]) => [kind, list.length])) as Record<keyof typeof lists, number>;
         const lines = (kind: Kind, items: any[] = []) =>
-          items.map((item) => ({ type: kind, ref: item.ref, subject: item.subject, status: nameOf(p[KINDS[kind].statuses], item.status) }));
+          items.slice(0, limit).map((item) => ({ type: kind, ref: item.ref, subject: item.subject, status: nameOf(p[KINDS[kind].statuses], item.status) }));
         return {
           count: found.count,
           items: [...lines("us", found.userstories), ...lines("task", found.tasks), ...lines("issue", found.issues)],
-          wikiPages: (found.wikipages ?? []).map((page: any) => page.slug),
+          wikiPages: lists.wikiPages.slice(0, limit).map((page: any) => page.slug),
+          totals,
+          truncated: Object.values(totals).some((total) => total > limit),
         };
       }),
   );

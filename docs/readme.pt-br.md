@@ -388,10 +388,11 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
   - Somente leitura: **true**
 - **taiga_search**
   - Título: Buscar num projeto
-  - Descrição: Encontra histórias de usuário, tarefas, problemas e páginas da wiki de um projeto por palavras do texto.
+  - Descrição: Encontra histórias de usuário, tarefas, problemas e páginas da wiki de um projeto por palavras do texto, até limit de cada tipo. totals diz quantos de cada tipo o Taiga achou; quando truncated é true, mais palavras estreitam a busca.
   - Parâmetros:
     - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
     - `text` (string): Palavras a procurar
+    - `limit` (integer, opcional): Máximo de resultados de cada tipo, padrão 20
   - Somente leitura: **true**
 - **taiga_wiki_list**
   - Título: Listar páginas da wiki

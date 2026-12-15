@@ -378,10 +378,11 @@ fails when the two differ. Example calls, example answers and errors of each too
   - Read-only: **true**
 - **taiga_search**
   - Title: Search a project
-  - Description: Finds user stories, tasks, issues and wiki pages of a project by words in their text.
+  - Description: Finds user stories, tasks, issues and wiki pages of a project by words in their text, up to limit of each kind. totals says how many of each kind Taiga found; when truncated is true, more words narrow it down.
   - Parameters:
     - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
     - `text` (string): Words to find
+    - `limit` (integer, optional): Most results of each kind, default 20
   - Read-only: **true**
 - **taiga_wiki_list**
   - Title: List wiki pages

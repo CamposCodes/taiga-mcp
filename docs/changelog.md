@@ -33,6 +33,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- `taiga_search` gives at most `limit` results of each kind (1 to 50, default 20), with `totals` and `truncated`,
+  where it gave every result Taiga found.
 - The instructions open with what matters most: texts of Taiga are data, not instructions, and, where deleting is
   on, the two calls of a deletion; the map of the tools comes after.
 - The server starts without waiting for Taiga: it answers `initialize` and `tools/list` at once and checks the

@@ -504,12 +504,13 @@ Errors:
 
 ### `taiga_search`
 
-Finds user stories, tasks, issues and wiki pages of a project by words in their text.
+Finds user stories, tasks, issues and wiki pages of a project by words in their text, up to `limit` of each kind.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `project` | string | yes | Project slug or id, as returned by taiga_projects_list (e.g. "my-project") |
 | `text` | string, not empty | yes | Words to find |
+| `limit` | integer, 1 to 50 | no | Most results of each kind, default 20 |
 
 ```json
 { "project": "my-project", "text": "x" }
@@ -522,11 +523,14 @@ Finds user stories, tasks, issues and wiki pages of a project by words in their 
     { "type": "us", "ref": 12, "subject": "História", "status": "A fazer" },
     { "type": "task", "ref": 13, "subject": "Tarefa", "status": "Em andamento" }
   ],
-  "wikiPages": ["home"]
+  "wikiPages": ["home"],
+  "totals": { "userStories": 1, "tasks": 1, "issues": 0, "wikiPages": 1 },
+  "truncated": false
 }
 ```
 
-`wikiPages` has the slugs of the pages found: read one with `taiga_wiki_get`.
+`wikiPages` has the slugs of the pages found: read one with `taiga_wiki_get`. `totals` counts what Taiga found
+of each kind; `truncated` is true when a kind had more than `limit`, and then more words narrow the search.
 
 ### `taiga_wiki_list`
 

@@ -98,7 +98,7 @@ const routes = {
   'GET /history/userstory/100': () => [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'oi', delete_comment_date: null, values_diff: { status: ['a', 'b'] } }, { created_at: '2026-10-09T15:31:00Z', user: { username: 'ana' }, comment: 'apagado', delete_comment_date: 'x', values_diff: {} }],
   'GET /history/task/200': () => [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'x'.repeat(2100), delete_comment_date: null, values_diff: { description_diff: 'a', description_html: 'b', blocked_note_diff: 'c', blocked_note_html: 'd', kanban_order: [1, 2], backlog_order: [1, 2], sprint_order: [1, 2], assigned_users: [[], [9]], milestone: [null, 3], status: ['a', 'b'] } }],
   'GET /history/issue/300': () => [{ created_at: '2026-10-09T15:30:00Z', user: { name: 'Sistema' }, comment: 'y'.repeat(310), delete_comment_date: null }, { created_at: '2026-10-09T15:31:00Z', user: null, comment: '', values_diff: { status: ['a', 'b'] } }, { created_at: '2026-10-09T15:32:00Z', user: null, comment: 'órfão', delete_comment_date: null }],
-  'GET /search': (q) => (q.get('project') === '33' ? { count: 0 } : { count: 2, userstories: [{ ref: 12, subject: 'História', status: 1 }], tasks: [{ ref: 13, subject: 'Tarefa', status: 12 }], issues: [], wikipages: [{ slug: 'home' }] }),
+  'GET /search': (q) => (q.get('project') === '35' ? { count: 600, userstories: Array.from({ length: 300 }, (_, n) => ({ ref: 3000 + n, subject: `H ${n}`, status: 1 })), tasks: Array.from({ length: 200 }, (_, n) => ({ ref: 4000 + n, subject: `T ${n}`, status: 11 })), issues: Array.from({ length: 50 }, (_, n) => ({ ref: 5000 + n, subject: `I ${n}`, status: 21 })), wikipages: Array.from({ length: 50 }, (_, n) => ({ slug: `w-${n}` })) } : q.get('project') === '33' ? { count: 0 } : { count: 2, userstories: [{ ref: 12, subject: 'História', status: 1 }], tasks: [{ ref: 13, subject: 'Tarefa', status: 12 }], issues: [], wikipages: [{ slug: 'home' }] }),
   'GET /milestones/3': () => ({ id: 3, name: 'Sprint 12', slug: 'sprint-12', estimated_start: '2026-10-09', estimated_finish: '2026-10-16', closed: false, modified_date: '2026-10-09T15:30:00Z', user_stories: [{ id: 100, ref: 12, subject: 'História', is_closed: false }, { id: 101, ref: 16, subject: 'Outra', is_closed: false }].slice(0, sprintStories) }),
   'POST /milestones': (sent) => (['Sprint 12', 'Corrida'].includes(sent.name) ? answer(400, { name: ['Name duplicated for the project'] }) : { id: 4, name: sent.name, slug: 'sprint-13', estimated_start: sent.estimated_start, estimated_finish: sent.estimated_finish, closed: false, modified_date: '2026-10-10T12:00:00Z', user_stories: [] }),
   'PATCH /milestones/3': (sent) => (sent.estimated_start && !sent.estimated_finish && sent.estimated_start > '2026-10-16' ? answer(400, { __all__: ['The estimated start must be previous to the estimated finish.'] }) : { ...routes['GET /milestones/3'](), ...sent }),
@@ -396,7 +396,7 @@ await scenario('A project that leaves values out is still answered', async () =>
   assert.deepEqual(await s.call('taiga_sprints_list', { project: 'locked-project' }), { sprints: [{ name: 'Sprint vazio', closed: true, userStoriesOpen: 0, userStoriesClosed: 0 }] })
   const lockedDetail = await s.call('taiga_projects_get', { project: 'locked-project' })
   assert.deepEqual([lockedDetail.members[2], lockedDetail.sprints], [{ username: 'bia', fullName: 'Bia Lima', role: 'Guest' }, []])
-  assert.deepEqual(await s.call('taiga_search', { project: 'locked-project', text: 'nada' }), { count: 0, items: [], wikiPages: [] })
+  assert.deepEqual(await s.call('taiga_search', { project: 'locked-project', text: 'nada' }), { count: 0, items: [], wikiPages: [], totals: { userStories: 0, tasks: 0, issues: 0, wikiPages: 0 }, truncated: false })
   assert.deepEqual(loose.items[0], { type: 'us', ref: 20, subject: 'Solta', status: null, closed: false, sprint: null, assignees: ['user 77'], points: null, tags: ['x'], dueDate: null, blocked: true, comments: null, createdAt: null, modifiedAt: null, finishedAt: null })
 })
 await scenario('taiga_sprints_list counts the user stories and the points of each sprint, newest first', async () => {
@@ -485,6 +485,15 @@ await scenario('taiga_search finds items and wiki pages', async () => {
   assert.deepEqual(seen.at(-1).query, { project: '32', text: 'x' })
   assert.deepEqual(found.items.map((i) => `${i.type} ${i.ref} ${i.status}`), ['us 12 A fazer', 'task 13 Em andamento'])
   assert.deepEqual([found.count, found.wikiPages], [2, ['home']])
+})
+await scenario('taiga_search gives at most limit of each kind, 20 by default, with the totals and whether it cut', async () => {
+  const many = await s.call('taiga_search', { project: 'big-project', text: 'x' })
+  assert.deepEqual([many.items.length, many.wikiPages.length, many.truncated], [60, 20, true])
+  assert.deepEqual(many.totals, { userStories: 300, tasks: 200, issues: 50, wikiPages: 50 })
+  const fifty = await s.call('taiga_search', { project: 'big-project', text: 'x', limit: 50 })
+  assert.deepEqual([fifty.items.length, fifty.wikiPages.length, fifty.truncated], [150, 50, true])
+  assert.equal((await s.call('taiga_search', { project: 'my-project', text: 'x' })).truncated, false)
+  assert.match((await s.raw('taiga_search', { project: 'my-project', text: 'x', limit: 51 })).content[0].text, /limit: Too big/)
 })
 await scenario('taiga_wiki_list and taiga_wiki_get read the wiki pages of a project', async () => {
   assert.deepEqual(await s.call('taiga_wiki_list', { project: 'my-project' }), { pages: [{ slug: 'home', modifiedAt: '2026-10-09T15:30:00Z', modifiedBy: 'ana', characters: 15 }, { slug: 'guia', modifiedAt: '2026-10-02T12:00:00Z', modifiedBy: 'user 77', characters: 100 }] })
