@@ -85,11 +85,11 @@ const other = (list, current) => list.find((entry) => entry.name !== current && 
 const report = { when: new Date().toISOString(), node: process.version, project: slug, label }
 const folder = mkdtempSync(join(tmpdir(), 'taiga-mcp-live-'))
 try {
-  await step('The server starts with the token of .env and lists 26 tools', async () => {
+  await step('The server starts with the token of .env and lists 28 tools', async () => {
     const opened = (await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: { elicitation: {} }, clientInfo: { name: 'live', version: '0' } })).result
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n')
     report.server = opened.serverInfo
-    assert.equal((await rpc('tools/list', {})).result.tools.length, 26)
+    assert.equal((await rpc('tools/list', {})).result.tools.length, 28)
   })
   let me
   await step('taiga_me, taiga_projects_list and taiga_projects_get answer in the declared shape', async () => {

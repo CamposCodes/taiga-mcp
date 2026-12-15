@@ -389,6 +389,9 @@ its log of the server, so the trail lasts as long as that log.
 | `GET /userstories/attachments`, `GET /tasks/attachments`, `GET /issues/attachments` | `taiga_items_get`, `taiga_attachments_get` |
 | `GET /history/userstory/<id>`, `GET /history/task/<id>`, `GET /history/issue/<id>` | `taiga_items_get` with `include` |
 | `GET /search` | `taiga_search` |
+| `GET /epics`, `GET /epics/by_ref` | `taiga_epics_list`, `taiga_epics_get` |
+| `GET /userstories?epic=<id>` | the user stories of an epic, in `taiga_epics_get` |
+| `GET /history/epic/<id>` | `taiga_epics_get` with `include` |
 | `POST /userstories`, `PATCH /userstories/<id>` | `taiga_userstories_create`, `taiga_userstories_update` |
 | `POST /tasks`, `PATCH /tasks/<id>` | `taiga_tasks_create`, `taiga_tasks_update` |
 | `POST /issues`, `PATCH /issues/<id>` | `taiga_issues_create`, `taiga_issues_update` |

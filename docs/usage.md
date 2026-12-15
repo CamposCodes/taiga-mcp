@@ -27,6 +27,8 @@ flowchart LR
         us["taiga_userstories_list"]
         tasks["taiga_tasks_list"]
         issues["taiga_issues_list"]
+        elist["taiga_epics_list"]
+        eget["taiga_epics_get"]
         item["taiga_items_get"]
         search["taiga_search"]
         wlist["taiga_wiki_list"]
@@ -63,6 +65,7 @@ flowchart LR
 | Who and where | `taiga_me`, `taiga_projects_list`, `taiga_projects_get` | The user of the token, their projects, and the names each project accepts |
 | Boards | `taiga_sprints_list`, `taiga_userstories_list`, `taiga_tasks_list`, `taiga_issues_list` | Lists with filters, one summary line per item |
 | One item | `taiga_items_get`, `taiga_attachments_get`, `taiga_search` | Everything about an item, the content of its files, and search by words |
+| Epics | `taiga_epics_list`, `taiga_epics_get` | The epics of a project, and one with the user stories it groups |
 | Wiki | `taiga_wiki_list`, `taiga_wiki_get` | The pages of the wiki and the text of one |
 | Writing | `taiga_userstories_create`, `taiga_userstories_update`, `taiga_tasks_create`, `taiga_tasks_update`, `taiga_issues_create`, `taiga_issues_update`, `taiga_sprints_create`, `taiga_sprints_update`, `taiga_wiki_create`, `taiga_wiki_update`, `taiga_attachments_add` | Create, edit and move a user story, a task or an issue, attach a file to one, create and change a sprint, and create a wiki page or replace its text |
 | Deleting | `taiga_items_delete`, `taiga_sprints_delete`, `taiga_wiki_delete` | Delete a user story, a task, an issue, a sprint or a wiki page, in two calls |
@@ -74,7 +77,7 @@ Parameters, example answers and errors of each tool are in [docs/tools.md](tools
 ### Find your way around
 
 1. `taiga_projects_list` gives the slug of each project.
-2. `taiga_projects_get` gives the names that project accepts: statuses of user stories, tasks and issues,
+2. `taiga_projects_get` gives the names that project accepts: statuses of user stories, tasks, issues and epics,
    members, sprints, issue types, severities and priorities. It also gives what your role may do in the project
    (`myPermissions`).
 
@@ -244,6 +247,17 @@ Example requests:
 - "Create Sprint 13 in my-project, from the 17th to the 30th of October."
 - "Move user story #12 to Sprint 13 and close Sprint 12."
 - "Extend Sprint 13 by a week."
+
+### Epics
+
+An epic groups user stories, of one project or of several. `taiga_epics_list` gives the epics of a project, one
+line each with how many user stories each groups, and `taiga_epics_get` reads one by its number, with its
+description and the user stories of the project in it. `taiga_items_get` on a user story gives the epics it is in.
+
+Example requests:
+
+- "Which epics of my-project are still open, and how many user stories does each have?"
+- "Which user stories are in epic #30, and which of them are still open?"
 
 ### Wiki pages
 

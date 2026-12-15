@@ -30,6 +30,11 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   one of the API. For taiga.io, `TAIGA_URL=https://tree.taiga.io` now asks the API at `api.taiga.io`, and
   `https://api.taiga.io` gives addresses on `tree.taiga.io`. In `.env.example`, `server.json` and `manifest.json`,
   which also links the Privacy Policy (`privacy_policies`).
+- Epics. `taiga_epics_list` gives the epics of a project, one line each, with how many user stories each groups,
+  filtered by status, person, closed state, tag and words. `taiga_epics_get` reads one by its number, with the
+  description, the user stories of the project in it, and comments and history when asked for.
+  `taiga_projects_get` gives `epicStatuses` and `modules.epics`, `taiga_items_get` gives the `epics` of a user
+  story, and a number that is an epic is answered with the tool that reads it. Reading needs `view_epics`.
 
 ### Changed
 
