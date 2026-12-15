@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, join, resolve as absolute, sep } from "node:path";
@@ -26,6 +27,8 @@ attachment it lists with taiga_attachments_get. The wiki pages of a project are 
     ? `User stories, tasks and issues can be created and edited (moving one is giving it a new status or sprint), files attached to them, sprints created and edited (taiga_sprints_create, taiga_sprints_update; a user story goes into a sprint with taiga_userstories_update) and wiki pages created and edited (taiga_wiki_create, taiga_wiki_update). ${remove ? "" : "Nothing can be deleted."}`
     : ""
 } Names and texts are in whatever language the team writes in.`;
+
+const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
@@ -2009,7 +2012,10 @@ async function main() {
     throw new Error("TAIGA_DELETE=1 needs TAIGA_WRITE=1: deleting is a kind of writing.");
   }
   serveStdio(() => {
-    const server = new McpServer({ name: "taiga-mcp", version: "0.4.0" }, { instructions: instructions(write, remove) });
+    const server = new McpServer(
+      { name: "taiga-mcp", title: "Taiga", version: VERSION, websiteUrl: "https://github.com/CamposCodes/taiga-r2da-mcp" },
+      { instructions: instructions(write, remove) },
+    );
     registerTools(prepared(server), client);
     if (write) {
       registerWriting(server, client, remove);

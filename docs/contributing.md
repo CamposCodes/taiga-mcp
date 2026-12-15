@@ -93,9 +93,9 @@ below. It is not in the MCP Registry, so step 3 was not run for this project. Wh
 its quickstart, <https://modelcontextprotocol.io/registry/quickstart.md>, read on 2026-10-12. A release takes, in
 this order:
 
-1. **One version in four places.** `package.json`, `server.json` (its `version` and the `version` of its
-   package), `manifest.json` and the `McpServer` line of `src/index.ts` say the same version. `npm test` fails
-   when one of them differs, and one scenario of `test/smoke.mjs` names the version too. Move what is under
+1. **One version in three places.** `package.json`, `server.json` (its `version` and the `version` of its
+   package) and `manifest.json` say the same version; the server reads its own from `package.json` when it starts.
+   `npm test` fails when one of them differs. Move what is under
    Unreleased in `docs/changelog.md` to the new version, then run `npm ci`, `npm run build` and `npm run coverage`.
 2. **npm.** Commit everything first: `git status` must be clean, because `npm publish` packs the working tree
    and records the current commit as the `gitHead` of the version, so a publish from uncommitted changes points

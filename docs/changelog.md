@@ -46,6 +46,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- `initialize` gives the server a `title` (`Taiga`) and a `websiteUrl`, and the version comes from `package.json`,
+  so a release no longer edits `src/index.ts`.
 - The text block of an answer is JSON with no indentation, the same data as `structuredContent`: a list of 50 user
   stories went from 23,611 to 15,091 characters (36% less).
 - `@modelcontextprotocol/server` 2.5.0, where it was 2.3.1. Nothing this server uses changed; 2.5.0 brings

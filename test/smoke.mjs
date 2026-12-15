@@ -357,10 +357,15 @@ await scenario('The 2026-07-28 opening (server/discover, no handshake) is served
   assert.equal((await m.rpc('tools/list', { _meta })).result.tools.length, 12)
   const me = (await m.rpc('tools/call', { name: 'taiga_me', arguments: {}, _meta })).result
   assert.deepEqual(me.structuredContent, { id: 9, username: 'ana', fullName: 'Ana Rocha' })
-  assert.deepEqual(me._meta['io.modelcontextprotocol/serverInfo'], { name: 'taiga-mcp', version: JSON.parse(readFileSync('package.json', 'utf8')).version })
+  assert.deepEqual(me._meta['io.modelcontextprotocol/serverInfo'], { name: 'taiga-mcp', title: 'Taiga', version: JSON.parse(readFileSync('package.json', 'utf8')).version, websiteUrl: 'https://github.com/CamposCodes/taiga-r2da-mcp' })
   await m.stop()
 })
 
+await scenario('initialize names the server with a title and a website, and its version is the one of package.json, written nowhere in src', async () => {
+  const version = JSON.parse(readFileSync('package.json', 'utf8')).version
+  assert.deepEqual(opened.serverInfo, { name: 'taiga-mcp', title: 'Taiga', version, websiteUrl: 'https://github.com/CamposCodes/taiga-r2da-mcp' })
+  assert.ok(!readFileSync('src/index.ts', 'utf8').includes(`"${version}"`))
+})
 await scenario('taiga_me gives the current user', async () => {
   assert.deepEqual(await s.call('taiga_me'), { id: 9, username: 'ana', fullName: 'Ana Rocha', email: 'ana@example.com' })
 })
