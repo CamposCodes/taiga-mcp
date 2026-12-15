@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg viewBox="0 0 960 896" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="d-02-startup-write-gate-title d-02-startup-write-gate-desc" id="d-02-startup-write-gate-root">
         <title id="d-02-startup-write-gate-title">Start sequence and the TAIGA_WRITE gate</title>
-        <desc id="d-02-startup-write-gate-desc">Flowchart of the server start: it exits with code 1 when TAIGA_URL or TAIGA_TOKEN is missing or unsafe, then listens on the stdio connection without waiting for the network, checks the token with GET /users/me in the background and only writes the result on stderr (an expired token or a Taiga that is down never ends the process, and each tool call returns the error), registers the 10 read tools, registers the 7 write tools only when TAIGA_WRITE is 1, and with them the tool that deletes only when TAIGA_DELETE is 1 too, and serves the connection.</desc>
+        <desc id="d-02-startup-write-gate-desc">Flowchart of the server start: it exits with code 1 when TAIGA_URL or TAIGA_TOKEN is missing or unsafe, then listens on the stdio connection without waiting for the network, checks the token with GET /users/me in the background and only writes the result on stderr (an expired token or a Taiga that is down never ends the process, and each tool call returns the error), registers the 12 read tools, registers the 11 write tools only when TAIGA_WRITE is 1, and with them the tool that deletes only when TAIGA_DELETE is 1 too, and serves the connection.</desc>
         <defs>
       <style>#d-02-startup-write-gate-root { --color-paper:   #e6f6f4;
       --color-ink:     #212121;
@@ -101,7 +101,7 @@
 
           <!-- Step: read tools -->
           <rect x="200" y="464" width="240" height="48" rx="6" fill="#ffffff" stroke="#212121" stroke-width="1"/>
-          <text x="320" y="492">Register the 10 read tools</text>
+          <text x="320" y="492">Register the 12 read tools</text>
 
           <!-- Decision: write gate (focal) -->
           <polygon points="320,536 440,576 320,616 200,576" fill="#dff5ec" stroke="#006557" stroke-width="1.5"/>
@@ -109,8 +109,8 @@
 
           <!-- Step: write tools (runs only past the gate, dashed) -->
           <rect x="560" y="552" width="240" height="48" rx="6" fill="#ffffff" stroke="#212121" stroke-width="1" stroke-dasharray="4,3"/>
-          <text x="680" y="574">Register the 7 write tools</text>
-          <text x="680" y="590" font-family="monospace" font-size="9" font-weight="400" fill="#555555">+1 that deletes, with TAIGA_DELETE=1</text>
+          <text x="680" y="574">Register the 11 write tools</text>
+          <text x="680" y="590" font-family="monospace" font-size="9" font-weight="400" fill="#555555">+3 that delete, with TAIGA_DELETE=1</text>
 
           <!-- Step: transport -->
           <rect x="200" y="680" width="240" height="48" rx="6" fill="#ffffff" stroke="#212121" stroke-width="1"/>

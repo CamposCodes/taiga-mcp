@@ -1425,6 +1425,22 @@ await scenario('docs/readme.md and docs/readme.pt-br.md list every tool with its
     assert.deepEqual(listed, expected, `${file}: run "npm run docs:tools"`)
   }
 })
+await scenario('Every count of read, write and delete tools written in the documents is the one tools/list gives', async () => {
+  const real = { read: tools.length, write: writer.tools.length - tools.length, delete: deleter.tools.length - writer.tools.length }
+  const words = { one: 1, two: 2, three: 3, seven: 7, nine: 9, ten: 10, eleven: 11, twelve: 12 }
+  const kinds = { read: 'read', write: 'write', delete: 'delete', leitura: 'read', escrita: 'write', 'exclusão': 'delete' }
+  const pages = ['docs', 'docs/clients'].flatMap((folder) => readdirSync(folder).filter((name) => name.endsWith('.md') && !['changelog.md', 'compliance.md'].includes(name)).map((name) => `${folder}/${name}`))
+  let found = 0
+  for (const page of pages) {
+    const text = readFileSync(page, 'utf8')
+    for (const m of text.matchAll(/(?<!the )\b(\d+|one|two|three|seven|nine|ten|eleven|twelve) (read|write|delete) tools?\b|\b(\d+) tools de (leitura|escrita|exclusão)/gi)) {
+      const number = m[1] ? (words[m[1].toLowerCase()] ?? Number(m[1])) : Number(m[3])
+      assert.equal(number, real[kinds[(m[2] ?? m[4]).toLowerCase()]], `${page}: "${m[0]}"`)
+      found++
+    }
+  }
+  assert.ok(found > 10, String(found))
+})
 await scenario('Every link between the documents leads to a file and a heading that exist, in the same upper and lower case', async () => {
   const pages = ['docs', 'docs/clients'].flatMap((folder) => readdirSync(folder).filter((name) => name.endsWith('.md')).map((name) => `${folder}/${name}`))
   const exists = (path) => path.split('/').every((part, i, parts) => part === '..' || readdirSync(parts.slice(0, i).join('/') || '.').includes(part))

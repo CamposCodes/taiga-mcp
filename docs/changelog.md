@@ -95,6 +95,9 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Documentation
 
+- The counts of tools in the documents and in diagrams 02 and 07 are 12 read, 11 write and 3 delete, where some
+  said 10, 7 and 1; diagram 07 names all 26 tools. A scenario compares every such count with `tools/list`.
+  `docs/compliance.md` says at its top that it describes 0.3.0.
 - A Privacy Policy section in both READMEs: the server runs on your machine, talks only to `TAIGA_URL`, sends no
   telemetry, and what the tools read goes to your client and to the model provider it uses.
 - Safe use for someone installing it: `npx taiga-mcp` is another package; run the `npx` command by hand to see why

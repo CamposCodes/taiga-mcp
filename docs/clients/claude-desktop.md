@@ -206,7 +206,7 @@ The four fields come from `user_config` in the manifest. Each one becomes a vari
   the token ends up on a machine was not checked by this project.
 - Of an extension that is installed, the second page says: "Navigate to Settings > Extensions and click on the
   extension to review its settings." That an expired token is replaced there was not tried `[not verified]`.
-- The manifest lists the 10 read tools and says that more can appear, because the write tools and the delete
+- The manifest lists the 12 read tools and says that more can appear, because the write tools and the delete
   tool exist only with the two switches on.
 
 ### Update it

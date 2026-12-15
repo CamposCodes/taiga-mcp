@@ -50,10 +50,10 @@ names into ids, the permission check, the tools and the start sequence.
 ## Start and the two gates
 
 The diagram shows what the server does between being started and being ready, and where the decisions to register
-the write tools and the delete tool are taken. The drawing groups the start checks into one step and the Mermaid
+the write tools and the delete tools are taken. The drawing groups the start checks into one step and the Mermaid
 version shows each of them.
 
-![Start sequence of taiga-mcp: start checks, the 10 read tools, the 7 write tools behind TAIGA_WRITE and the delete tool behind TAIGA_DELETE](diagrams/02-startup-write-gate.svg)
+![Start sequence of taiga-mcp: start checks, the 12 read tools, the 11 write tools behind TAIGA_WRITE and the 3 delete tools behind TAIGA_DELETE](diagrams/02-startup-write-gate.svg)
 
 <details>
 <summary>The same diagram in Mermaid, with every label</summary>
@@ -72,11 +72,11 @@ flowchart TD
     me["In the background: GET /users/me"]
     report["Stderr only: the status line, or the reason it failed. The process stays up"]
     ready(["Ready: initialize and tools/list answer"])
-    read["Register the 10 read tools"]
+    read["Register the 12 read tools"]
     gate{"TAIGA_WRITE is 1 or true?"}
-    write["Register the 7 write tools"]
+    write["Register the 11 write tools"]
     dgate{"TAIGA_DELETE is 1 or true?"}
-    del["Register the 1 delete tool"]
+    del["Register the 3 delete tools"]
     serving(["The connection is served"])
     start --> url
     url -->|"no"| missing
@@ -115,8 +115,8 @@ flowchart TD
   in it is refused too. The address is checked before any request is made.
 - `TAIGA_WRITE` and `TAIGA_DELETE` are read once, at start. Each is on with `1` or with `true`, so that a client
   that builds the environment from a form can write a ticked box as `true`, and with nothing else: `yes`, `on`,
-  `TRUE` and `0` leave it off. `TAIGA_WRITE=1` registers the 7 write tools. `TAIGA_DELETE=1` on top of it
-  registers `taiga_items_delete`; alone, it stops the server with
+  `TRUE` and `0` leave it off. `TAIGA_WRITE=1` registers the 11 write tools. `TAIGA_DELETE=1` on top of it
+  registers the 3 delete tools; alone, it stops the server with
   `TAIGA_DELETE=1 needs TAIGA_WRITE=1: deleting is a kind of writing.`
 - The tools behind a closed gate are not hidden or disabled: they do not exist, so `tools/list` never shows them
   and a call to one is a protocol error.
@@ -443,7 +443,7 @@ its log of the server, so the trail lasts as long as that log.
 - **Answers as data and as text.** A client that reads structured content gets an object in a declared shape. A
   client that reads only text gets the same JSON.
 - **An error is a tool result.** A wrong name or a refusal from the API comes back as readable text.
-- **One source file.** Eighteen tools over a small client: splitting it would only spread what is read at once.
+- **One source file.** Twenty-six tools over a small client: splitting it would only spread what is read at once.
 
 ## Source layout
 

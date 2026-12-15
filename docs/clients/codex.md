@@ -89,7 +89,7 @@ All from the same page:
 
 | Key | What the page says | Why it matters here |
 | --- | --- | --- |
-| `default_tools_approval_mode` | Sets the default approval behaviour for the tools of a server. "Supported values are `auto`, `prompt`, `writes`, and `approve`." The `writes` mode asks only for tools that are not marked read-only | This server marks 9 of its 10 read tools as read-only. `taiga_attachments_get` is not marked read-only, because it can save a file, so `writes` asks before it too, as well as before the 7 write tools and the delete tool |
+| `default_tools_approval_mode` | Sets the default approval behaviour for the tools of a server. "Supported values are `auto`, `prompt`, `writes`, and `approve`." The `writes` mode asks only for tools that are not marked read-only | This server marks 9 of its 12 read tools as read-only. `taiga_attachments_get` is not marked read-only, because it can save a file, so `writes` asks before it too, as well as before the 11 write tools and the delete tool |
 | `tools.<tool>.approval_mode` | Overrides the approval behaviour for one tool | To always be asked before `taiga_attachments_add`, which reads a local file |
 | `enabled_tools` | A tool allow list | To expose only some tools |
 | `disabled_tools` | A tool deny list, applied after `enabled_tools` | To hide one tool |

@@ -117,7 +117,7 @@ Register with one more variable:
 claude mcp add --env TAIGA_URL=https://taiga.example.com --env "TAIGA_TOKEN=<YOUR_TOKEN>" --env TAIGA_WRITE=1 --transport stdio --scope local taiga -- npx -y @campos-codes/taiga-r2da-mcp@latest
 ```
 
-Without `TAIGA_WRITE=1` the seven write tools do not exist for the model. With it, do not put
+Without `TAIGA_WRITE=1` the eleven write tools do not exist for the model. With it, do not put
 `taiga_userstories_create`, `taiga_userstories_update`, `taiga_tasks_create`, `taiga_tasks_update`,
 `taiga_issues_create`, `taiga_issues_update` and `taiga_attachments_add` on an allow list if you want to see each
 change before it happens. How Claude Code asks permission for MCP tools is described in its permissions

@@ -175,8 +175,9 @@ Node 20 or newer. `npm run coverage` runs the scenarios itself, so in a hurry it
 | S121 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
 | S122 | manifest.json of the Claude Desktop extension names this version, the seven variables, the privacy policy and the read tools | Limits and documents |
 | S123 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
-| S124 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
-| S125 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
+| S124 | Every count of read, write and delete tools written in the documents is the one tools/list gives | Limits and documents |
+| S125 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
+| S126 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
 
 What the scenarios use, in the simulated Taiga:
 
