@@ -337,6 +337,11 @@ fails when the two differ. Example calls, example answers and errors of each too
     - `text` (string, optional): Words to find in subject and description
     - `page` (integer, optional): Page number, default 1
     - `size` (integer, optional): Items per page, default 50
+    - `modifiedSince` (string, optional): Only the items modified on or after this moment: YYYY-MM-DD or an ISO 8601 date and time
+    - `createdSince` (string, optional): Only the items created on or after this moment: YYYY-MM-DD or an ISO 8601 date and time
+    - `dueBefore` (string, optional): YYYY-MM-DD: only the items of the page whose dueDate is before that day (the day itself is out). Applied here, to the page read
+    - `overdue` (boolean, optional): true: only the items of the page that are not closed and have a dueDate before today; false: only those that are not overdue. Applied here, to the page read
+    - `sort` ("modified" or "-modified" or "created" or "-created" or "due" or "-due", optional): Order of the items: "modified", "created" or "due", with "-" in front for newest or latest first. "due" orders the page read here, items without dueDate last
   - Read-only: **true**
 - **taiga_tasks_list**
   - Title: List tasks
@@ -351,6 +356,11 @@ fails when the two differ. Example calls, example answers and errors of each too
     - `text` (string, optional): Words to find in subject and description
     - `page` (integer, optional): Page number, default 1
     - `size` (integer, optional): Items per page, default 50
+    - `modifiedSince` (string, optional): Only the items modified on or after this moment: YYYY-MM-DD or an ISO 8601 date and time
+    - `createdSince` (string, optional): Only the items created on or after this moment: YYYY-MM-DD or an ISO 8601 date and time
+    - `dueBefore` (string, optional): YYYY-MM-DD: only the items of the page whose dueDate is before that day (the day itself is out). Applied here, to the page read
+    - `overdue` (boolean, optional): true: only the items of the page that are not closed and have a dueDate before today; false: only those that are not overdue. Applied here, to the page read
+    - `sort` ("modified" or "-modified" or "created" or "-created" or "due" or "-due", optional): Order of the items: "modified", "created" or "due", with "-" in front for newest or latest first. "due" orders the page read here, items without dueDate last
     - `userStory` (integer, optional): Only the tasks of this user story (its number)
   - Read-only: **true**
 - **taiga_issues_list**
@@ -366,6 +376,11 @@ fails when the two differ. Example calls, example answers and errors of each too
     - `text` (string, optional): Words to find in subject and description
     - `page` (integer, optional): Page number, default 1
     - `size` (integer, optional): Items per page, default 50
+    - `modifiedSince` (string, optional): Only the items modified on or after this moment: YYYY-MM-DD or an ISO 8601 date and time
+    - `createdSince` (string, optional): Only the items created on or after this moment: YYYY-MM-DD or an ISO 8601 date and time
+    - `dueBefore` (string, optional): YYYY-MM-DD: only the items of the page whose dueDate is before that day (the day itself is out). Applied here, to the page read
+    - `overdue` (boolean, optional): true: only the items of the page that are not closed and have a dueDate before today; false: only those that are not overdue. Applied here, to the page read
+    - `sort` ("modified" or "-modified" or "created" or "-created" or "due" or "-due", optional): Order of the items: "modified", "created" or "due", with "-" in front for newest or latest first. "due" orders the page read here, items without dueDate last
     - `issueType` (string, optional): Issue type name, e.g. "Bug" (see taiga_projects_get)
     - `severity` (string, optional): Severity name, e.g. "Normal" (see taiga_projects_get)
     - `priority` (string, optional): Priority name, e.g. "High" (see taiga_projects_get)

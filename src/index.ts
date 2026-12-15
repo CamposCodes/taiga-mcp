@@ -582,6 +582,14 @@ const itemRef = z.number().int().min(1).describe("Number of the user story, task
 const storyRef = z.number().int().min(1).describe("Number of the user story (#12 is 12)");
 const taskRef = z.number().int().min(1).describe("Number of the task (#12 is 12)");
 const issueRef = z.number().int().min(1).describe("Number of the issue (#12 is 12)");
+const sinceMoment = () =>
+  z
+    .string()
+    .refine(
+      (value) => /^\d{4}-\d{2}-\d{2}(T.+)?$/.test(value) && realDate(value.slice(0, 10)) && (value.length === 10 || !Number.isNaN(new Date(value).getTime())),
+      "must be a real date, YYYY-MM-DD, or an ISO 8601 date and time",
+    )
+    .optional();
 const listFilters = {
   project: z
     .string()
@@ -595,6 +603,22 @@ const listFilters = {
   text: z.string().optional().describe("Words to find in subject and description"),
   page: z.number().int().min(1).optional().describe("Page number, default 1"),
   size: z.number().int().min(1).max(200).optional().describe("Items per page, default 50"),
+  modifiedSince: sinceMoment().describe("Only the items modified on or after this moment: YYYY-MM-DD or an ISO 8601 date and time"),
+  createdSince: sinceMoment().describe("Only the items created on or after this moment: YYYY-MM-DD or an ISO 8601 date and time"),
+  dueBefore: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine((value) => realDate(value), "must be a real date, YYYY-MM-DD")
+    .optional()
+    .describe("YYYY-MM-DD: only the items of the page whose dueDate is before that day (the day itself is out). Applied here, to the page read"),
+  overdue: z
+    .boolean()
+    .optional()
+    .describe("true: only the items of the page that are not closed and have a dueDate before today; false: only those that are not overdue. Applied here, to the page read"),
+  sort: z
+    .enum(["modified", "-modified", "created", "-created", "due", "-due"])
+    .optional()
+    .describe('Order of the items: "modified", "created" or "due", with "-" in front for newest or latest first. "due" orders the page read here, items without dueDate last'),
 };
 
 const text = z.string().nullish();
@@ -622,7 +646,10 @@ const line = z.object({
   modifiedAt: text,
   finishedAt: text,
 });
-const page = z.object({ total: z.number(), page: z.number(), size: z.number(), items: z.array(line.extend({ project: z.string().describe("Slug of the project of the item") })) });
+const page = z.object({ total: z.number(), page: z.number(), size: z.number(), items: z.array(line.extend({ project: z.string().describe("Slug of the project of the item") })),
+  filteredLocally: z.boolean().optional().describe("true when dueBefore, overdue or a due sort was applied to the items of this page only"),
+  note: z.string().optional().describe("What filteredLocally means for total"),
+});
 const changed = line.extend({
   version: count.describe("Version of the item after this write: give it back in the next edit of its description or tags"),
   url: z.string().describe("Where a person sees the item"),
@@ -641,9 +668,40 @@ function commonQuery(p: any, kind: Kind, args: any) {
     milestone: args.sprint ? sprintFilter(p, args.sprint) : undefined,
     tags: args.tag,
     q: args.text,
+    ...sinceAndOrder(args),
     page: args.page ?? 1,
     page_size: args.size ?? 50,
   };
+}
+
+function sinceAndOrder(args: any) {
+  const orderBy = args.sort && !/due$/.test(args.sort) ? `${args.sort.startsWith("-") ? "-" : ""}${args.sort.replace(/^-/, "")}_date` : undefined;
+  return { modified_date__gte: args.modifiedSince, created_date__gte: args.createdSince, order_by: orderBy };
+}
+
+function narrowPage(args: any, items: any[]) {
+  const narrowed = args.dueBefore !== undefined || args.overdue !== undefined || (args.sort !== undefined && /due$/.test(args.sort));
+  if (!narrowed) {
+    return {};
+  }
+  let kept = items;
+  if (args.dueBefore !== undefined) {
+    kept = kept.filter((item) => item.dueDate != null && String(item.dueDate).slice(0, 10) < args.dueBefore);
+  }
+  if (args.overdue !== undefined) {
+    const late = (item: any) => !item.closed && item.dueDate != null && String(item.dueDate).slice(0, 10) < today();
+    kept = kept.filter((item) => late(item) === args.overdue);
+  }
+  if (args.sort !== undefined && /due$/.test(args.sort)) {
+    const direction = args.sort.startsWith("-") ? -1 : 1;
+    kept = [...kept].sort((a, b) => {
+      if (a.dueDate == null || b.dueDate == null) {
+        return Number(a.dueDate == null) - Number(b.dueDate == null);
+      }
+      return direction * String(a.dueDate).localeCompare(String(b.dueDate));
+    });
+  }
+  return { items: kept, filteredLocally: true, note: "dueBefore, overdue and the due sort apply only to the items of this page, and total counts the items before them." };
 }
 
 async function everywhere(client: TaigaClient, kind: Kind, args: any) {
@@ -660,6 +718,7 @@ async function everywhere(client: TaigaClient, kind: Kind, args: any) {
     status__is_closed: args.closed,
     tags: args.tag,
     q: args.text,
+    ...sinceAndOrder(args),
     page: args.page ?? 1,
     page_size: args.size ?? 50,
   };
@@ -673,7 +732,7 @@ async function everywhere(client: TaigaClient, kind: Kind, args: any) {
     const p = await projects.get(item.project);
     items.push({ ...summary(p, kind, item), project: p.slug });
   }
-  return { total: result.total, page: query.page, size: query.page_size, items };
+  return { total: result.total, page: query.page, size: query.page_size, items, ...narrowPage(args, items) };
 }
 
 async function pageOf(client: TaigaClient, path: string, query: Record<string, unknown> & { page: number; page_size: number }) {
@@ -695,7 +754,8 @@ async function list(client: TaigaClient, kind: Kind, args: any, extra: (p: any) 
   const p = await loadProject(client, args.project);
   const query = { ...commonQuery(p, kind, await shortcuts(client, p, args)), ...(await extra(p)) };
   const result = await pageOf(client, `/${KINDS[kind].path}`, query);
-  return { total: result.total, page: query.page, size: query.page_size, items: result.items.map((item) => ({ ...summary(p, kind, item), project: p.slug })) };
+  const items = result.items.map((item) => ({ ...summary(p, kind, item), project: p.slug }));
+  return { total: result.total, page: query.page, size: query.page_size, items, ...narrowPage(args, items) };
 }
 
 async function resolve(client: TaigaClient, p: any, ref: number): Promise<{ kind: Kind; id: number }> {

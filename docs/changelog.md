@@ -21,6 +21,10 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- `taiga_userstories_list`, `taiga_tasks_list` and `taiga_issues_list` take `modifiedSince` and `createdSince`
+  (sent to Taiga as `modified_date__gte` and `created_date__gte`) and `sort` (`modified`, `created`, with `-` for
+  descending). `dueBefore`, `overdue` and `sort` by `due` apply to the items of the page read, because Taiga ignores
+  them: the answer then has `filteredLocally: true` and a `note`, and `total` stays the count of Taiga.
 - A warning on stderr and in `taiga_me` (`warnings`) when `TAIGA_WRITE` or `TAIGA_DELETE` has a value that is not
   understood (`yes`, `TRUE`), which leaves it off, or when Node is older than 20.
 - `TAIGA_WRITE_PROJECTS` and `TAIGA_UPLOAD_DIRS`, optional: writing and deleting only in the projects listed,

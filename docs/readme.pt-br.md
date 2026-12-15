@@ -347,6 +347,11 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
     - `text` (string, opcional): Palavras a procurar no título e na descrição
     - `page` (integer, opcional): Número da página, 1 por padrão
     - `size` (integer, opcional): Itens por página, 50 por padrão
+    - `modifiedSince` (string, opcional): Só os itens modificados a partir deste momento: AAAA-MM-DD ou data e hora ISO 8601
+    - `createdSince` (string, opcional): Só os itens criados a partir deste momento: AAAA-MM-DD ou data e hora ISO 8601
+    - `dueBefore` (string, opcional): AAAA-MM-DD: só os itens da página cujo dueDate é anterior a esse dia (o próprio dia fica de fora). Aplicado aqui, à página lida
+    - `overdue` (boolean, opcional): true: só os itens da página que não estão fechados e têm dueDate anterior a hoje; false: só os que não estão atrasados. Aplicado aqui, à página lida
+    - `sort` ("modified" ou "-modified" ou "created" ou "-created" ou "due" ou "-due", opcional): Ordem dos itens: "modified", "created" ou "due", com "-" na frente para os mais novos ou mais tardios primeiro. "due" ordena aqui a página lida, com os itens sem dueDate por último
   - Somente leitura: **true**
 - **taiga_tasks_list**
   - Título: Listar tarefas
@@ -361,6 +366,11 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
     - `text` (string, opcional): Palavras a procurar no título e na descrição
     - `page` (integer, opcional): Número da página, 1 por padrão
     - `size` (integer, opcional): Itens por página, 50 por padrão
+    - `modifiedSince` (string, opcional): Só os itens modificados a partir deste momento: AAAA-MM-DD ou data e hora ISO 8601
+    - `createdSince` (string, opcional): Só os itens criados a partir deste momento: AAAA-MM-DD ou data e hora ISO 8601
+    - `dueBefore` (string, opcional): AAAA-MM-DD: só os itens da página cujo dueDate é anterior a esse dia (o próprio dia fica de fora). Aplicado aqui, à página lida
+    - `overdue` (boolean, opcional): true: só os itens da página que não estão fechados e têm dueDate anterior a hoje; false: só os que não estão atrasados. Aplicado aqui, à página lida
+    - `sort` ("modified" ou "-modified" ou "created" ou "-created" ou "due" ou "-due", opcional): Ordem dos itens: "modified", "created" ou "due", com "-" na frente para os mais novos ou mais tardios primeiro. "due" ordena aqui a página lida, com os itens sem dueDate por último
     - `userStory` (integer, opcional): Só as tarefas desta história de usuário (o número dela)
   - Somente leitura: **true**
 - **taiga_issues_list**
@@ -376,6 +386,11 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
     - `text` (string, opcional): Palavras a procurar no título e na descrição
     - `page` (integer, opcional): Número da página, 1 por padrão
     - `size` (integer, opcional): Itens por página, 50 por padrão
+    - `modifiedSince` (string, opcional): Só os itens modificados a partir deste momento: AAAA-MM-DD ou data e hora ISO 8601
+    - `createdSince` (string, opcional): Só os itens criados a partir deste momento: AAAA-MM-DD ou data e hora ISO 8601
+    - `dueBefore` (string, opcional): AAAA-MM-DD: só os itens da página cujo dueDate é anterior a esse dia (o próprio dia fica de fora). Aplicado aqui, à página lida
+    - `overdue` (boolean, opcional): true: só os itens da página que não estão fechados e têm dueDate anterior a hoje; false: só os que não estão atrasados. Aplicado aqui, à página lida
+    - `sort` ("modified" ou "-modified" ou "created" ou "-created" ou "due" ou "-due", opcional): Ordem dos itens: "modified", "created" ou "due", com "-" na frente para os mais novos ou mais tardios primeiro. "due" ordena aqui a página lida, com os itens sem dueDate por último
     - `issueType` (string, opcional): Nome do tipo de problema, por exemplo "Bug" (veja taiga_projects_get)
     - `severity` (string, opcional): Nome da gravidade, por exemplo "Normal" (veja taiga_projects_get)
     - `priority` (string, opcional): Nome da prioridade, por exemplo "High" (veja taiga_projects_get)

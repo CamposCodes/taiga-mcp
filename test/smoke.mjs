@@ -69,6 +69,13 @@ let currentSprints = []
 let sprintLoose = false
 let manyComments
 const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+const dueFixture = (base) => [
+  { ...base, id: 801, project: 32, ref: 51, subject: 'Atrasada', due_date: day(-5) },
+  { ...base, id: 802, project: 32, ref: 52, subject: 'Futura', due_date: day(5) },
+  { ...base, id: 803, project: 32, ref: 53, subject: 'Sem prazo', due_date: null },
+  { ...base, id: 804, project: 32, ref: 54, subject: 'Fechada atrasada', due_date: day(-3), is_closed: true, status_extra_info: { name: 'Feita', is_closed: true } },
+  { ...base, id: 805, project: 32, ref: 55, subject: 'Amanhã', due_date: day(1) },
+]
 let wikiDeleteFailure
 let twoLinksFailure = 'second link'
 
@@ -95,7 +102,7 @@ const routes = {
   'GET /projects/33': () => locked,
   'GET /projects/by_slug': (q) => (q.get('slug') === 'expired' ? answer(401, { _error_message: 'no' }) : q.get('slug') === 'web-page' ? answer(200, '<html><body>Taiga</body></html>', { 'Content-Type': 'text/html' }) : projects[q.get('slug')] ?? answer(404, { detail: 'No Project matches the given query.' })),
   'GET /milestones': (q) => (q.get('project') === '34' ? answer(502, 'Bad Gateway') : q.get('project') === '33' ? [{ name: 'Sprint vazio', closed: true }] : [{ name: 'Sprint sem data', closed: true, total_points: 0, closed_points: 0, user_stories: [] }, { name: 'Sprint 11', estimated_start: '2026-09-25', estimated_finish: '2026-10-08', closed: true, total_points: 5, closed_points: 5, user_stories: [{ is_closed: true }] }, { name: 'Sprint 12', estimated_start: '2026-10-09', estimated_finish: '2026-10-16', closed: false, total_points: 8, closed_points: 3, user_stories: [{ is_closed: true }, { is_closed: false }] }, ...currentSprints]),
-  'GET /userstories': (q) => (q.has('epic') ? (epicStoriesOf[q.get('epic')] ?? []).map((id) => ({ ...us, id, ref: { 100: 12, 102: 19, 103: 24 }[id] })) : q.get('project') === '34' ? answer(200, sparse) : Array.from({ length: 77 }, () => us)),
+  'GET /userstories': (q) => (q.get('q') === 'duefix' ? dueFixture(us) : q.has('epic') ? (epicStoriesOf[q.get('epic')] ?? []).map((id) => ({ ...us, id, ref: { 100: 12, 102: 19, 103: 24 }[id] })) : q.get('project') === '34' ? answer(200, sparse) : Array.from({ length: 77 }, () => us)),
   'GET /epics': (q) => (q.get('project') === '34' ? [{ id: 903, ref: 40, subject: 'Solto', status: 99, assigned_to: 77, tags: ['x'], is_blocked: true, blocked_note: '', user_stories_counts: 4 }, { id: 904, ref: 41, subject: 'Mais solto', status_extra_info: { is_closed: true } }] : [epic, doneEpic]),
   'GET /epics/by_ref': (q) => ({ 30: { ...epic, description: 'Agrupa o cadastro', owner_extra_info: { username: 'ana' } }, 31: { ...doneEpic, description: null }, 33: answer(500, { _error_message: 'falhou' }) })[q.get('ref')] ?? answer(404, { _error_message: 'No Epic matches the given query.' }),
   'GET /epics/900': () => ({ ...epic, user_stories_counts: { total: epicStoriesOf[900].length, progress: 0 } }),
@@ -114,8 +121,8 @@ const routes = {
   'DELETE /epics/900/related_userstories/102': unrelate(900, 102),
   'DELETE /epics/900/related_userstories/103': () => answer(500, ''),
   'GET /history/epic/900': () => [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'começou', delete_comment_date: null, values_diff: { status: ['Nova', 'Feita'] } }],
-  'GET /tasks': (q) => (!q.get('project') ? [{ ...task, project: 32 }, { ...task, id: 210, ref: 30, subject: 'Em outro projeto', status: 11, status_extra_info: undefined, project: 33 }, { ...task, id: 211, ref: 31, subject: 'Outra no mesmo', project: 33 }] : q.get('milestone') ? (sprintLoose ? [task, { ...task, id: 203, ref: 19, subject: 'Solta na sprint', user_story: null, user_story_extra_info: null }] : [task]) : q.get('project') === '35' ? bigTasks : q.get('project') === '34' ? [{ id: 402, ref: 22, subject: 'Sem história', status: 11 }] : oneMoreTask ? [task, { ...task, id: 202, ref: 18, subject: 'Outra tarefa' }] : [task]),
-  'GET /issues': (q) => (q.get('milestone') ? (sprintLoose ? [{ ...issue, id: 302, ref: 20, subject: 'Erro na sprint', milestone: 3 }] : []) : [issue]),
+  'GET /tasks': (q) => (q.get('q') === 'duefix' ? dueFixture(task) : !q.get('project') ? [{ ...task, project: 32 }, { ...task, id: 210, ref: 30, subject: 'Em outro projeto', status: 11, status_extra_info: undefined, project: 33 }, { ...task, id: 211, ref: 31, subject: 'Outra no mesmo', project: 33 }] : q.get('milestone') ? (sprintLoose ? [task, { ...task, id: 203, ref: 19, subject: 'Solta na sprint', user_story: null, user_story_extra_info: null }] : [task]) : q.get('project') === '35' ? bigTasks : q.get('project') === '34' ? [{ id: 402, ref: 22, subject: 'Sem história', status: 11 }] : oneMoreTask ? [task, { ...task, id: 202, ref: 18, subject: 'Outra tarefa' }] : [task]),
+  'GET /issues': (q) => (q.get('q') === 'duefix' ? dueFixture(issue) : q.get('milestone') ? (sprintLoose ? [{ ...issue, id: 302, ref: 20, subject: 'Erro na sprint', milestone: 3 }] : []) : [issue]),
   'GET /resolver': (q) => (q.get('ref') === '98' ? answer(500, '') : q.get('project') === 'big-project' ? { project: 35, us: 1000 } : { project: 32, ...refs[q.get('ref')] }),
   'GET /userstories/1000': () => ({ ...us, id: 1000, ref: 500, subject: 'História grande', version: 3, description: '', owner_extra_info: { username: 'ana' } }),
   'GET /history/userstory/1000': () => bigHistory,
@@ -1678,6 +1685,94 @@ await scenario('Every count of read, write and delete tools written in the docum
     }
   }
   assert.ok(found > 10, String(found))
+})
+await scenario('The lists send modifiedSince and createdSince as modified_date__gte and created_date__gte, and refuse an impossible date before any request', async () => {
+  const lists = start('good')
+  await lists.open()
+  await lists.call('taiga_userstories_list', { project: 'my-project', modifiedSince: '2026-10-01', createdSince: '2026-09-01T10:00:00Z' })
+  assert.equal(seen.at(-1).query.modified_date__gte, '2026-10-01')
+  assert.equal(seen.at(-1).query.created_date__gte, '2026-09-01T10:00:00Z')
+  await lists.call('taiga_tasks_list', { project: 'my-project', modifiedSince: '2026-10-01' })
+  assert.equal(seen.at(-1).query.modified_date__gte, '2026-10-01')
+  await lists.call('taiga_issues_list', { project: 'my-project', createdSince: '2026-09-01' })
+  assert.equal(seen.at(-1).query.created_date__gte, '2026-09-01')
+  const before = seen.length
+  for (const name of ['taiga_userstories_list', 'taiga_tasks_list', 'taiga_issues_list']) {
+    assert.ok((await lists.call(name, { project: 'my-project', modifiedSince: '2026-02-30' })).error)
+    assert.ok((await lists.call(name, { project: 'my-project', createdSince: '2026-02-30T10:00:00Z' })).error)
+  }
+  assert.equal(seen.length, before)
+  await lists.stop()
+})
+await scenario('The lists turn sort modified, -modified, created and -created into order_by, and send no order_by without sort', async () => {
+  const lists = start('good')
+  await lists.open()
+  for (const [sort, orderBy] of [['modified', 'modified_date'], ['-modified', '-modified_date'], ['created', 'created_date'], ['-created', '-created_date']]) {
+    const listed = await lists.call('taiga_tasks_list', { project: 'my-project', sort })
+    assert.equal(seen.at(-1).query.order_by, orderBy)
+    assert.equal(listed.filteredLocally, undefined)
+    assert.equal(listed.note, undefined)
+  }
+  const plain = await lists.call('taiga_issues_list', { project: 'my-project' })
+  assert.equal('order_by' in seen.at(-1).query, false)
+  assert.equal('filteredLocally' in plain, false)
+  assert.equal('note' in plain, false)
+  await lists.stop()
+})
+await scenario('dueBefore keeps the items of the page with a dueDate before that day, and says so, with the total of Taiga', async () => {
+  const lists = start('good')
+  await lists.open()
+  for (const [name, kind] of [['taiga_userstories_list', 'us'], ['taiga_tasks_list', 'task'], ['taiga_issues_list', 'issue']]) {
+    const listed = await lists.call(name, { project: 'my-project', text: 'duefix', dueBefore: day(1) })
+    assert.deepEqual(listed.items.map((item) => item.ref), [51, 54], kind)
+    assert.equal(listed.total, 5)
+    assert.equal(listed.filteredLocally, true)
+    assert.match(listed.note, /only to the items of this page/)
+    assert.equal('due_date__lt' in seen.at(-1).query, false)
+  }
+  assert.ok((await lists.call('taiga_tasks_list', { project: 'my-project', dueBefore: '2026-02-30' })).error)
+  await lists.stop()
+})
+await scenario('overdue true keeps the open items with a dueDate before today and overdue false keeps the others', async () => {
+  const lists = start('good')
+  await lists.open()
+  for (const name of ['taiga_userstories_list', 'taiga_tasks_list', 'taiga_issues_list']) {
+    const late = await lists.call(name, { project: 'my-project', text: 'duefix', overdue: true })
+    assert.deepEqual(late.items.map((item) => item.ref), [51])
+    assert.equal(late.total, 5)
+    assert.equal(late.filteredLocally, true)
+    const rest = await lists.call(name, { project: 'my-project', text: 'duefix', overdue: false })
+    assert.deepEqual(rest.items.map((item) => item.ref), [52, 53, 54, 55])
+    assert.equal(rest.filteredLocally, true)
+  }
+  await lists.stop()
+})
+await scenario('sort due and -due order the page by dueDate, with the items without dueDate last, and send no order_by', async () => {
+  const lists = start('good')
+  await lists.open()
+  for (const name of ['taiga_userstories_list', 'taiga_tasks_list', 'taiga_issues_list']) {
+    const rising = await lists.call(name, { project: 'my-project', text: 'duefix', sort: 'due' })
+    assert.deepEqual(rising.items.map((item) => item.ref), [51, 54, 55, 52, 53])
+    assert.equal('order_by' in seen.at(-1).query, false)
+    assert.equal(rising.filteredLocally, true)
+    assert.equal(rising.total, 5)
+    const falling = await lists.call(name, { project: 'my-project', text: 'duefix', sort: '-due' })
+    assert.deepEqual(falling.items.map((item) => item.ref), [52, 55, 54, 51, 53])
+  }
+  await lists.stop()
+})
+await scenario('The lists without project and with assignee me also take the date filters, the sort and the local filters', async () => {
+  const lists = start('good')
+  await lists.open()
+  const listed = await lists.call('taiga_tasks_list', { assignee: 'me', text: 'duefix', modifiedSince: '2026-10-01', createdSince: '2026-09-01', sort: '-modified', overdue: true })
+  const sent = seen.findLast((request) => request.path === '/api/v1/tasks').query
+  assert.equal(sent.modified_date__gte, '2026-10-01')
+  assert.equal(sent.created_date__gte, '2026-09-01')
+  assert.equal(sent.order_by, '-modified_date')
+  assert.deepEqual(listed.items.map((item) => item.ref), [51])
+  assert.equal(listed.filteredLocally, true)
+  assert.equal(listed.total, 5)
+  await lists.stop()
 })
 await scenario('Every link between the documents leads to a file and a heading that exist, in the same upper and lower case', async () => {
   const pages = ['docs', 'docs/clients'].flatMap((folder) => readdirSync(folder).filter((name) => name.endsWith('.md')).map((name) => `${folder}/${name}`))

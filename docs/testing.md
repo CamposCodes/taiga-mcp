@@ -190,8 +190,14 @@ Node 20 or newer. `npm run coverage` runs the scenarios itself, so in a hurry it
 | S136 | manifest.json of the Claude Desktop extension names this version, the seven variables, the privacy policy and the read tools | Limits and documents |
 | S137 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
 | S138 | Every count of read, write and delete tools written in the documents is the one tools/list gives | Limits and documents |
-| S139 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
-| S140 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
+| S139 | The lists send modifiedSince and createdSince as modified_date__gte and created_date__gte, and refuse an impossible date before any request | Reading |
+| S140 | The lists turn sort modified, -modified, created and -created into order_by, and send no order_by without sort | Reading |
+| S141 | dueBefore keeps the items of the page with a dueDate before that day, and says so, with the total of Taiga | Reading |
+| S142 | overdue true keeps the open items with a dueDate before today and overdue false keeps the others | Reading |
+| S143 | sort due and -due order the page by dueDate, with the items without dueDate last, and send no order_by | Reading |
+| S144 | The lists without project and with assignee me also take the date filters, the sort and the local filters | Reading |
+| S145 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
+| S146 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
 
 What the scenarios use, in the simulated Taiga:
 

@@ -295,6 +295,11 @@ or unassigned. The answer has the total; the items past page * size are on the n
 | `text` | string | no | Words to find in subject and description |
 | `page` | integer, 1 or more | no | Page number, default 1 |
 | `size` | integer, 1 to 200 | no | Items per page, default 50 |
+| `modifiedSince` | string | no | Only the items modified on or after this moment: YYYY-MM-DD or an ISO 8601 date and time |
+| `createdSince` | string | no | Only the items created on or after this moment: YYYY-MM-DD or an ISO 8601 date and time |
+| `dueBefore` | string, `YYYY-MM-DD` | no | YYYY-MM-DD: only the items of the page whose dueDate is before that day (the day itself is out). Applied here, to the page read |
+| `overdue` | boolean | no | true: only the items of the page that are not closed and have a dueDate before today; false: only those that are not overdue. Applied here, to the page read |
+| `sort` | `modified`, `-modified`, `created`, `-created`, `due` or `-due` | no | Order of the items: "modified", "created" or "due", with "-" in front for newest or latest first. "due" orders the page read here, items without dueDate last |
 
 ```json
 { "project": "my-project", "status": "concluído", "assignee": "Ana Rocha", "closed": false, "sprint": "backlog", "tag": "api", "text": "pdf", "page": 2, "size": 10 }
@@ -353,6 +358,11 @@ line each (no description). The answer has the total; the items past page * size
 | `text` | string | no | Words to find in subject and description |
 | `page` | integer, 1 or more | no | Page number, default 1 |
 | `size` | integer, 1 to 200 | no | Items per page, default 50 |
+| `modifiedSince` | string | no | Only the items modified on or after this moment: YYYY-MM-DD or an ISO 8601 date and time |
+| `createdSince` | string | no | Only the items created on or after this moment: YYYY-MM-DD or an ISO 8601 date and time |
+| `dueBefore` | string, `YYYY-MM-DD` | no | YYYY-MM-DD: only the items of the page whose dueDate is before that day (the day itself is out). Applied here, to the page read |
+| `overdue` | boolean | no | true: only the items of the page that are not closed and have a dueDate before today; false: only those that are not overdue. Applied here, to the page read |
+| `sort` | `modified`, `-modified`, `created`, `-created`, `due` or `-due` | no | Order of the items: "modified", "created" or "due", with "-" in front for newest or latest first. "due" orders the page read here, items without dueDate last |
 | `userStory` | integer, 1 or more | no | Only the tasks of this user story (its number) |
 
 ```json
@@ -412,6 +422,11 @@ total; the items past page * size are on the next pages.
 | `text` | string | no | Words to find in subject and description |
 | `page` | integer, 1 or more | no | Page number, default 1 |
 | `size` | integer, 1 to 200 | no | Items per page, default 50 |
+| `modifiedSince` | string | no | Only the items modified on or after this moment: YYYY-MM-DD or an ISO 8601 date and time |
+| `createdSince` | string | no | Only the items created on or after this moment: YYYY-MM-DD or an ISO 8601 date and time |
+| `dueBefore` | string, `YYYY-MM-DD` | no | YYYY-MM-DD: only the items of the page whose dueDate is before that day (the day itself is out). Applied here, to the page read |
+| `overdue` | boolean | no | true: only the items of the page that are not closed and have a dueDate before today; false: only those that are not overdue. Applied here, to the page read |
+| `sort` | `modified`, `-modified`, `created`, `-created`, `due` or `-due` | no | Order of the items: "modified", "created" or "due", with "-" in front for newest or latest first. "due" orders the page read here, items without dueDate last |
 | `issueType` | string | no | Issue type name, e.g. "Bug" (see taiga_projects_get) |
 | `severity` | string | no | Severity name, e.g. "Normal" (see taiga_projects_get) |
 | `priority` | string | no | Priority name, e.g. "High" (see taiga_projects_get) |
