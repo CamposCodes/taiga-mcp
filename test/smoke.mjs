@@ -28,7 +28,8 @@ const twoLinks = { ...project, id: 37, slug: 'twolinks-project', name: 'Two Link
 const noMenu = { ...project, id: 38, slug: 'nomenu-project', name: 'No Menu', members: [], milestones: [] }
 const endless = { ...project, id: 39, slug: 'endless-project', name: 'Endless', members: [], milestones: [] }
 const notAList = { ...project, id: 40, slug: 'notalist-project', name: 'Not A List', members: [], milestones: [] }
-const projects = { 'my-project': project, 'locked-project': locked, 'bare-project': bare, 'big-project': big, 'nolinks-project': noLinks, 'twolinks-project': twoLinks, 'nomenu-project': noMenu, 'endless-project': endless, 'notalist-project': notAList }
+const dirty = { ...project, id: 41, slug: 'dirty-project', name: 'Dirty', members: [{ id: 90, username: 'li\nne\x1b[31m', full_name: 'X' }], milestones: [{ id: 91, name: 'Sprint\r\n\x1b[31mvermelha', slug: 's', closed: false }] }
+const projects = { 'dirty-project': dirty, 'my-project': project, 'locked-project': locked, 'bare-project': bare, 'big-project': big, 'nolinks-project': noLinks, 'twolinks-project': twoLinks, 'nomenu-project': noMenu, 'endless-project': endless, 'notalist-project': notAList }
 
 const us = { id: 100, ref: 12, subject: 'História', status: 1, status_extra_info: { name: 'A fazer', is_closed: false }, is_closed: false, milestone: 3, assigned_to: 9, assigned_users: [9], total_points: 5, tags: [['api', '#fff']], due_date: null, is_blocked: false, blocked_note: '', total_comments: 2, created_date: '2026-10-01T12:00:00Z', modified_date: '2026-10-09T15:30:00Z', finish_date: null }
 const task = { id: 200, ref: 13, subject: 'Tarefa', status: 12, status_extra_info: { name: 'Em andamento', is_closed: false }, is_closed: false, milestone: 3, assigned_to: null, user_story: 100, user_story_extra_info: { id: 100, ref: 12, subject: 'História' }, tags: [], due_date: '2026-10-15', is_blocked: true, blocked_note: 'espera', total_comments: 0, created_date: '2026-10-01T12:00:00Z', modified_date: '2026-10-09T15:30:00Z', finished_date: null }
@@ -95,7 +96,7 @@ const routes = {
     attached(609, 'esc\x1b[31mape.txt', '/media/notas.txt'),
   ],
   'GET /history/userstory/100': () => [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'oi', delete_comment_date: null, values_diff: { status: ['a', 'b'] } }, { created_at: '2026-10-09T15:31:00Z', user: { username: 'ana' }, comment: 'apagado', delete_comment_date: 'x', values_diff: {} }],
-  'GET /history/task/200': () => [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'x'.repeat(2100), delete_comment_date: null, values_diff: {} }],
+  'GET /history/task/200': () => [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'x'.repeat(2100), delete_comment_date: null, values_diff: { description_diff: 'a', description_html: 'b', blocked_note_diff: 'c', blocked_note_html: 'd', kanban_order: [1, 2], backlog_order: [1, 2], sprint_order: [1, 2], assigned_users: [[], [9]], milestone: [null, 3], status: ['a', 'b'] } }],
   'GET /history/issue/300': () => [{ created_at: '2026-10-09T15:30:00Z', user: { name: 'Sistema' }, comment: 'y'.repeat(310), delete_comment_date: null }, { created_at: '2026-10-09T15:31:00Z', user: null, comment: '', values_diff: { status: ['a', 'b'] } }, { created_at: '2026-10-09T15:32:00Z', user: null, comment: 'órfão', delete_comment_date: null }],
   'GET /search': (q) => (q.get('project') === '33' ? { count: 0 } : { count: 2, userstories: [{ ref: 12, subject: 'História', status: 1 }], tasks: [{ ref: 13, subject: 'Tarefa', status: 12 }], issues: [], wikipages: [{ slug: 'home' }] }),
   'GET /milestones/3': () => ({ id: 3, name: 'Sprint 12', slug: 'sprint-12', estimated_start: '2026-10-09', estimated_finish: '2026-10-16', closed: false, modified_date: '2026-10-09T15:30:00Z', user_stories: [{ id: 100, ref: 12, subject: 'História', is_closed: false }, { id: 101, ref: 16, subject: 'Outra', is_closed: false }].slice(0, sprintStories) }),
@@ -120,7 +121,7 @@ const routes = {
   'DELETE /wiki-links/801': () => answer(wikiDeleteFailure === 'link' ? 500 : 204, ''),
   'POST /userstories': (sent) => ({ ...us, id: 101, ref: 16, subject: sent.subject }),
   'PATCH /userstories/100': () => ({ ...us, version: version.us + 1 }),
-  'POST /tasks': (sent) => (sent.subject === 'boom' ? answer(400, { subject: ['This field is wrong.'] }) : { ...task, id: 201, ref: 15, subject: sent.subject }),
+  'POST /tasks': (sent) => (sent.subject === 'boom' ? answer(400, { subject: ['This field is wrong.'] }) : sent.subject === 'datas' ? answer(400, { due_date: ['Date format is wrong.'], milestone: ['Invalid pk "3" - object does not exist.'], user_story: ['Invalid pk "100".'] }) : { ...task, id: 201, ref: 15, subject: sent.subject }),
   'PATCH /tasks/200': () => ({ ...task, version: version.task + 1 }),
   'POST /issues': (sent) => ({ ...issue, id: 301, ref: 17, subject: sent.subject }),
   'PATCH /issues/300': () => issue,
@@ -545,7 +546,7 @@ await scenario('The token goes to the API and nowhere else', async () => {
 })
 
 await scenario('What Taiga refuses comes back as it said it, or as the status when it said nothing', async () => {
-  assert.match((await s.call('taiga_projects_get', { project: 'nope' })).error, /^No Project matches the given query\.$/)
+  assert.match((await s.call('taiga_projects_get', { project: 'nope' })).error, /^Unknown project "nope": taiga_projects_list gives the slugs\.$/)
   assert.match((await s.call('taiga_sprints_list', { project: 'bare-project' })).error, /^502 Bad Gateway on GET \/milestones$/)
 })
 await scenario('A token that expires in the middle of a run says how to renew it', async () => {
@@ -553,6 +554,27 @@ await scenario('A token that expires in the middle of a run says how to renew it
 })
 await scenario('An address that answers with a page instead of the API says to check TAIGA_URL', async () => {
   assert.equal((await s.call('taiga_projects_get', { project: 'web-page' })).error, 'This address answered with a page, not with the Taiga API: check TAIGA_URL (for taiga.io the API is https://api.taiga.io).')
+})
+await scenario('A refused read does not say that nothing was changed, and a status name is refused in plain words', async () => {
+  const secret = (await s.call('taiga_wiki_get', { project: 'my-project', slug: 'secreta' })).error
+  assert.match(secret, /^Taiga refused GET \/wiki\/by_slug: the current user does not have the permission for it\. taiga_projects_get/)
+  assert.ok(!secret.includes('Nothing was changed'))
+  assert.match((await s.call('taiga_userstories_list', { project: 'my-project', status: 'Nenhum' })).error, /^Unknown user story status "Nenhum"\./)
+  assert.match((await s.call('taiga_issues_list', { project: 'my-project', status: 'Nenhum' })).error, /^Unknown issue status "Nenhum"\./)
+})
+await scenario('Names that come from Taiga reach an error with no line break and no control character', async () => {
+  for (const error of [(await s.call('taiga_tasks_list', { project: 'dirty-project', assignee: 'zeca' })).error, (await s.call('taiga_tasks_list', { project: 'dirty-project', sprint: 'nenhuma' })).error, (await s.call('taiga_attachments_get', { project: 'my-project', ref: 14, attachment: 'nada' })).error]) {
+    assert.ok(!/[\r\n\x1b]/.test(error), JSON.stringify(error))
+  }
+  assert.match((await s.call('taiga_tasks_list', { project: 'dirty-project', sprint: 'nenhuma' })).error, /Sprints: Sprint \[31mvermelha\./)
+})
+await scenario('A page past the end says which page is the last', async () => {
+  assert.equal((await s.call('taiga_userstories_list', { project: 'my-project', page: 5, size: 50 })).error, 'Page 5 does not exist: with size 50 the last page is 2.')
+  assert.deepEqual(seen.at(-1).query, { project: '32', page: '1', page_size: '1' })
+})
+await scenario('The history names the fields as the tools do, and leaves out the order of the boards', async () => {
+  const item = await s.call('taiga_items_get', { project: 'my-project', ref: 13, include: ['history'] })
+  assert.deepEqual(item.history[0].changed, ['description', 'blocked', 'assignees', 'sprint', 'status'])
 })
 await scenario('A read that does not get through is sent once more, and answers as if nothing had happened', async () => {
   drop.GET = 1
@@ -636,7 +658,7 @@ await scenario('taiga_userstories_create takes the statuses of user stories, and
   assert.equal(`${seen.at(-1).method} ${seen.at(-1).path}`, 'POST /api/v1/userstories')
   assert.deepEqual(seen.at(-1).body, { project: 32, subject: 'Nova história', status: 1, assigned_to: 9, milestone: null })
   assert.deepEqual([story.type, story.ref, story.url], ['us', 16, `${base}/project/my-project/us/16`])
-  assert.match((await w.call('taiga_userstories_create', { project: 'my-project', subject: 'x', status: 'Em andamento' })).error, /Unknown us status "Em andamento"\. Valid: A fazer, Concluído/)
+  assert.match((await w.call('taiga_userstories_create', { project: 'my-project', subject: 'x', status: 'Em andamento' })).error, /Unknown user story status "Em andamento"\. Valid: A fazer, Concluído/)
 })
 await scenario('taiga_userstories_update moves a user story on the kanban and between sprints', async () => {
   const story = await w.call('taiga_userstories_update', { project: 'my-project', ref: 12, status: 'Concluído', sprint: 'backlog', tags: ['pronto'], comment: 'entregue', version: 4 })
@@ -694,7 +716,34 @@ await scenario('An edit of the wrong kind, of nothing or of an unknown name is r
   assert.deepEqual(sent(before), [])
 })
 await scenario('What Taiga refuses in a write comes back with the fields at fault', async () => {
-  assert.match((await w.call('taiga_tasks_create', { project: 'my-project', subject: 'boom', userStory: 12 })).error, /^400 Bad Request on POST \/tasks: \{"subject":\["This field is wrong\."\]\}$/)
+  assert.match((await w.call('taiga_tasks_create', { project: 'my-project', subject: 'boom', userStory: 12 })).error, /^Taiga refused subject: This field is wrong\.$/)
+})
+await scenario('A creation that may have reached Taiga says to look for it by its title before creating it again', async () => {
+  drop.POST = 1
+  const before = seen.length
+  const { error } = await w.call('taiga_tasks_create', { project: 'my-project', subject: 'Talvez', userStory: 12 })
+  assert.match(error, /^Taiga API unreachable at .+: fetch failed: .+\. The request was sent once and not repeated, because it may have reached Taiga: what it creates may have been created\. Look for it by its title \(a list tool or taiga_search\) before creating it again\. Tell the user/)
+  assert.deepEqual([drop.POST, sent(before)], [0, []])
+})
+await scenario('What Taiga refuses in a write names the parameters of the tool, not the fields of Taiga', async () => {
+  const { error } = await w.call('taiga_tasks_create', { project: 'my-project', subject: 'datas', userStory: 12 })
+  assert.equal(error, 'Taiga refused dueDate: Date format is wrong; sprint: Invalid pk "3" - object does not exist; userStory: Invalid pk "100".')
+})
+await scenario('A due date or a sprint day that is no real date is refused before anything is sent', async () => {
+  const before = seen.length
+  for (const dueDate of ['2026-13-45', '2026-02-30']) {
+    assert.match((await w.raw('taiga_tasks_update', { project: 'my-project', ref: 13, dueDate })).content[0].text, /dueDate must be a real date, YYYY-MM-DD/)
+  }
+  assert.match((await w.raw('taiga_sprints_create', { project: 'my-project', name: 'x', start: '2026-02-30', finish: '2026-03-10' })).content[0].text, /must be a real date/)
+  assert.deepEqual(sent(before), [])
+  await w.call('taiga_tasks_update', { project: 'my-project', ref: 13, dueDate: '2028-02-29' })
+  assert.equal(seen.at(-1).body.due_date, '2028-02-29')
+})
+await scenario('A sprint name or a wiki slug that is taken says which tool reads what is there', async () => {
+  const before = seen.length
+  assert.equal((await w.call('taiga_sprints_create', { project: 'my-project', name: 'sprint 12', start: '2026-10-17', finish: '2026-10-30' })).error, 'A sprint named "sprint 12" already exists in my-project: taiga_sprints_list shows it.')
+  assert.deepEqual(sent(before), [])
+  assert.equal((await w.call('taiga_wiki_create', { project: 'my-project', slug: 'home', content: 'x' })).error, 'The wiki page "home" already exists: read it with taiga_wiki_get and edit it with taiga_wiki_update.')
 })
 await scenario('taiga_wiki_create and taiga_wiki_update create a page and replace its text with the version that was read', async () => {
   const before = seen.length
@@ -706,8 +755,8 @@ await scenario('taiga_wiki_create and taiga_wiki_update create a page and replac
   assert.equal((await w.call('taiga_wiki_create', { project: 'my-project', slug: 'outra', content: 'x' })).menu, 'outra')
   const unlinked = await w.call('taiga_wiki_create', { project: 'my-project', slug: 'sem-link', content: 'x' })
   assert.deepEqual([unlinked.slug, unlinked.menu], ['sem-link', null])
-  assert.match(unlinked.warning, /^The wiki page "sem-link" was created, but no link to it was put in the side menu of the wiki: 400 Bad Request on POST \/wiki-links: \{"href":\["This field is wrong\."\]\}\. People reach the page only by its address \(http:\/\/127\.0\.0\.1:\d+\/project\/my-project\/wiki\/sem-link\) until .*Do not create the page again\.$/)
-  assert.match(w.stderr(), /Z wiki page sem-link in my-project created without a link in the side menu of the wiki: 400 Bad Request on POST \/wiki-links: /)
+  assert.match(unlinked.warning, /^The wiki page "sem-link" was created, but no link to it was put in the side menu of the wiki: Taiga refused href: This field is wrong\. People reach the page only by its address \(http:\/\/127\.0\.0\.1:\d+\/project\/my-project\/wiki\/sem-link\) until .*Do not create the page again\.$/)
+  assert.match(w.stderr(), /Z wiki page sem-link in my-project created without a link in the side menu of the wiki: Taiga refused href: This field is wrong$/m)
   assert.match((await w.call('taiga_wiki_create', { project: 'my-project', slug: 'home', content: 'x' })).error, /already exists/)
   assert.match((await w.raw('taiga_wiki_create', { project: 'my-project', slug: 'a b', content: 'x' })).content[0].text, /slug: Invalid/)
   const sentSoFar = sent(before).length
@@ -745,7 +794,7 @@ await scenario('taiga_sprints_create and taiga_sprints_update create a sprint, c
   assert.equal(`${seen.at(-1).method} ${seen.at(-1).path}`, 'POST /api/v1/milestones')
   assert.deepEqual(seen.at(-1).body, { project: 32, name: 'Sprint 13', estimated_start: '2026-10-17', estimated_finish: '2026-10-30' })
   assert.deepEqual(made, { id: 4, name: 'Sprint 13', slug: 'sprint-13', start: '2026-10-17', finish: '2026-10-30', closed: false, url: `${base}/project/my-project/taskboard/sprint-13` })
-  assert.match((await w.call('taiga_sprints_create', { project: 'my-project', name: 'Sprint 12', start: '2026-10-17', finish: '2026-10-30' })).error, /Name duplicated/)
+  assert.match((await w.call('taiga_sprints_create', { project: 'my-project', name: 'Sprint 12', start: '2026-10-17', finish: '2026-10-30' })).error, /^A sprint named "Sprint 12" already exists in my-project: taiga_sprints_list shows it\.$/)
   const sentSoFar = sent(before).length
   assert.match((await w.call('taiga_sprints_create', { project: 'my-project', name: 'Invertida', start: '2026-10-30', finish: '2026-10-17' })).error, /^The first day of a sprint cannot come after its last day: 2026-10-30 is after 2026-10-17\.$/)
   assert.match((await w.raw('taiga_sprints_create', { project: 'my-project', name: 'x', start: '17/10/2026', finish: '2026-10-30' })).content[0].text, /start: Invalid/)

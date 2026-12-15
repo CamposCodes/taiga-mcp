@@ -79,23 +79,27 @@ create tool twice creates two items, and a repeated edit with a `comment` leaves
 
 ## Errors every tool can return
 
-- `Taiga refused the token: it expired or is wrong. Log in to Taiga in the browser, copy the value of "token" from Local Storage and set TAIGA_TOKEN again. Tell the user that no tool of this server works until then: the new token goes in the configuration of this server in the client, which has to start the server again.`
+- `Taiga refused the token: it expired or is wrong. Log in to Taiga in the browser, copy the value of "token" from Local Storage and set TAIGA_TOKEN again. Tell the user that no tool of this server works until then: the new token goes in the configuration of this server in the client, which has to start the server again. Do not paste the token in the conversation: it goes in the configuration of this server.`
+- `This address answered with a page, not with the Taiga API: check TAIGA_URL (for taiga.io the API is https://api.taiga.io).`
+- `Unknown project "<value>": taiga_projects_list gives the slugs.`
 - `Taiga API unreachable at https://taiga.example.com/api/v1: fetch failed: <cause>. A second try failed too. Tell the user that this server cannot reach Taiga right now, so its tools will not work until it can: Taiga may be down, or the network or the VPN of this machine may be off. Once the address opens in the browser, ask again; if it still fails, start this server again in the client.`,
   when a read does not get through. The cause is what Node reports: a name that does not resolve, a refused or
   closed connection, a certificate that is not accepted. A read is sent a second time before this is returned,
   because a connection that stayed idle may have been closed by the other side.
 - `Taiga API unreachable at https://taiga.example.com/api/v1: fetch failed: <cause>. The request was sent once and not repeated, because it may have reached Taiga: read the item before sending the change again. Tell the user that this server cannot reach Taiga right now, so its tools will not work until it can: Taiga may be down, or the network or the VPN of this machine may be off. Once the address opens in the browser, ask again; if it still fails, start this server again in the client.`,
-  when a write does not get through. A write is never sent a second time by the server.
+  when a change does not get through. A write is never sent a second time by the server. When it was a creation
+  the sentence is instead `The request was sent once and not repeated, because it may have reached Taiga: what it creates may have been created. Look for it by its title (a list tool or taiga_search) before creating it again.`
 - `Too many calls: this server runs at most 120 tools a minute. Wait <N> seconds and call again.`
 - `The answer to <method> <path> is larger than the 33554432 bytes this server accepts.`, when an answer of the
   API passes 32 MB: the bytes are counted as they arrive, and the request is dropped at that point.
 - `Taiga API unreachable at https://taiga.example.com/api/v1: The operation was aborted due to timeout. Tell the user that this server cannot reach Taiga right now, so its tools will not work until it can: Taiga may be down, or the network or the VPN of this machine may be off. Once the address opens in the browser, ask again; if it still fails, start this server again in the client.`,
   when Taiga takes more than 120 seconds to answer. A request whose time ran out is not sent again; when it was a
   write, the sentence about the request sent once comes before `Tell the user`.
-- A refusal from Taiga, in Taiga's own words when it gives them, or as
+- A refusal from Taiga, in Taiga's own words when it gives them. A 400 that names fields becomes
+  `Taiga refused <parameter>: <what Taiga said>`, with the name of the parameter of the tool. Any other comes as
   `<status> <status text> on <method> <path>: <fields at fault>`.
 - `Taiga refused <method> <path>: the current user does not have the permission for it. Nothing was changed. taiga_projects_get shows what the user may do in a project (myPermissions). Do not work around this on your own: tell the user what was refused, offer the alternatives and wait for the choice.`,
-  when Taiga answers 403.
+  when Taiga answers 403. On a read (`GET`) the sentence `Nothing was changed.` is left out.
 - An argument of the wrong type, reported by the MCP SDK before the tool runs:
   `Input validation error: Invalid arguments for tool taiga_items_get: ref: Invalid input: expected number, received string`
 
@@ -312,7 +316,7 @@ than page * size.
 
 Errors:
 
-- `Unknown us status "Em andamento". Valid: A fazer, Concluído`
+- `Unknown user story status "Em andamento". Valid: A fazer, Concluído`
 - `"<name>" is not a member of this project. Members: <usernames>`
 - `Unknown sprint "<name>". Sprints: <names>. Use "backlog" for no sprint.`
 
@@ -720,7 +724,7 @@ address; tasks are added to it with taiga_tasks_create.
 
 Errors:
 
-- `Unknown us status "Em andamento". Valid: A fazer, Concluído`
+- `Unknown user story status "Em andamento". Valid: A fazer, Concluído`
 - `"<name>" is not a member of this project. Members: <usernames>`
 - `Unknown sprint "<name>". Sprints: <names>. Use "backlog" for no sprint.`
 - `You do not have permission to create a user story in <project>: your role lacks the Taiga permission add_us. Nothing was done. What your role allows here instead: <alternatives>. Do not work around this on your own: tell the user what was refused, offer the alternatives and wait for the choice.`
@@ -765,7 +769,7 @@ Errors:
 
 - `#14 is not a user story: it is an issue.`
 - `Nothing to change: give at least one field.`
-- `Unknown us status "<name>". Valid: <names>`
+- `Unknown user story status "<name>". Valid: <names>`
 - `You do not have permission to change a user story in <project>: your role lacks the Taiga permission modify_us. Nothing was done. What your role allows here instead: <alternatives>. Do not work around this on your own: tell the user what was refused, offer the alternatives and wait for the choice.`
 - A version conflict reported by Taiga, when someone changed the user story between the read and the write.
 
@@ -817,8 +821,9 @@ Errors:
 - `A task cannot go to the backlog: give it a sprint or a user story.`
 - `#<N> is not a user story: it is <a task or an issue>.`
 - `Unknown task status "<name>". Valid: <names>`
-- `400 Bad Request on POST /tasks: {"subject":["This field is wrong."]}`, the form a refusal of Taiga takes when
-  it names the fields at fault.
+- `Taiga refused subject: This field is wrong.`, the form a refusal of Taiga takes when it names the fields at
+  fault, with the names of the parameters of the tool (`dueDate`, `sprint`, `userStory`, `assignee`).
+- `dueDate: dueDate must be a real date, YYYY-MM-DD`, before anything is sent.
 - `You do not have permission to create a task in <project>: your role lacks the Taiga permission add_task. Nothing was done. What your role allows here instead: <alternatives>. Do not work around this on your own: tell the user what was refused, offer the alternatives and wait for the choice.`
 
 A task with no user story goes to the row of its sprint that holds the tasks without a story:
@@ -1016,7 +1021,7 @@ Taiga gives the sprint its slug.
 Errors:
 
 - `The first day of a sprint cannot come after its last day: 2026-10-30 is after 2026-10-17.`, before anything is sent.
-- `400 Bad Request on POST /milestones: {"name":["Name duplicated for the project"]}`, when a sprint with that name exists.
+- `A sprint named "<name>" already exists in <project>: taiga_sprints_list shows it.`, before anything is sent.
 - `You do not have permission to create a sprint in <project>: your role lacks the Taiga permission add_milestone. Nothing was done. What your role allows here instead: (1) ask a project admin to do it, or to give your role this permission. Do not work around this on your own: tell the user what was refused, offer the alternatives and wait for the choice.`
 - A day that is not `YYYY-MM-DD` is refused before the tool runs: `start: Invalid string: must match pattern ...`
 
@@ -1107,7 +1112,7 @@ Taiga said:
 ```
 
 After a failed `POST /wiki-links` the reason in `warning` is what Taiga said instead, as
-`400 Bad Request on POST /wiki-links: {"href":["This field is wrong."]}` or
+`Taiga refused href: This field is wrong` or
 `Taiga refused POST /wiki-links: the current user does not have the permission for it`. Each such answer also
 leaves a line on stderr: `wiki page <slug> in <project> created without a link in the side menu of the wiki: <reason>`.
 
@@ -1115,7 +1120,7 @@ Errors:
 
 - `You do not have permission to create a wiki page in <project>: your role lacks the Taiga permission add_wiki_page. Nothing was done. What your role allows here instead: (1) ask a project admin to do it, or to give your role this permission. Do not work around this on your own: tell the user what was refused, offer the alternatives and wait for the choice.`
   It is checked before anything is sent.
-- `400 Bad Request on POST /wiki: {"__all__":["Wiki page with this Project and Slug already exists."]}`, when a
+- `The wiki page "<slug>" already exists: read it with taiga_wiki_get and edit it with taiga_wiki_update.`, when a
   page with that slug exists.
 - An argument that is not a slug is refused before the tool runs: `slug: Invalid string: must match pattern ...`
 

@@ -186,6 +186,7 @@ class TaigaClient {
         body: payload === undefined ? undefined : form ? payload : JSON.stringify(payload),
         signal: AbortSignal.timeout(TIMEOUT),
       }),
+      method === "POST",
     );
   }
 
@@ -210,9 +211,12 @@ class TaigaClient {
     }
     if (response.status === 403) {
       throw new Error(
-        `Taiga refused ${what}: the current user does not have the permission for it. Nothing was changed. ` +
+        `Taiga refused ${what}: the current user does not have the permission for it.${what.startsWith("GET ") ? "" : " Nothing was changed."} ` +
           `taiga_projects_get shows what the user may do in a project (myPermissions). ${ASK}`,
       );
+    }
+    if (response.status === 400 && data && typeof data === "object" && !Array.isArray(data) && !data._error_message && !data.detail) {
+      throw Object.assign(new Error(`Taiga refused ${refusedFields(data)}.`), { status: 400 });
     }
     if (!response.ok) {
       const fields = data && typeof data === "object" ? `: ${clip(JSON.stringify(data), 500)}` : "";
@@ -235,6 +239,23 @@ function expiryOf(token: string): string | undefined {
   }
 }
 
+const FIELDS: Record<string, string> = {
+  due_date: "dueDate",
+  assigned_to: "assignee",
+  milestone: "sprint",
+  user_story: "userStory",
+  estimated_start: "start",
+  estimated_finish: "finish",
+};
+
+function refusedFields(data: Record<string, unknown>): string {
+  const parts = Object.entries(data).map(([field, said]) => {
+    const text = oneLine(plain((Array.isArray(said) ? said : [said]).map((entry) => (typeof entry === "string" ? entry : JSON.stringify(entry))).join(" "))).replace(/\.$/, "");
+    return ["__all__", "non_field_errors"].includes(field) ? text : `${FIELDS[field] ?? field}: ${text}`;
+  });
+  return clip(parts.join("; ") || "the request", 500);
+}
+
 const reason = (error: unknown) => [(error as Error).message, ((error as Error).cause as Error | undefined)?.message].filter(Boolean).join(": ");
 
 const OFFLINE =
@@ -242,7 +263,7 @@ const OFFLINE =
   "be down, or the network or the VPN of this machine may be off. Once the address opens in the browser, ask " +
   "again; if it still fails, start this server again in the client.";
 
-async function reach(read: boolean, what: string, send: () => Promise<Response>): Promise<Response> {
+async function reach(read: boolean, what: string, send: () => Promise<Response>, create = false): Promise<Response> {
   let again = false;
   try {
     try {
@@ -257,10 +278,15 @@ async function reach(read: boolean, what: string, send: () => Promise<Response>)
       ? "A second try failed too. "
       : read
         ? ""
-        : "The request was sent once and not repeated, because it may have reached Taiga: read the item before sending the change again. ";
+        : create
+          ? UNSURE
+          : "The request was sent once and not repeated, because it may have reached Taiga: read the item before sending the change again. ";
     throw new Error(`${what}: ${reason(error)}. ${tried}${OFFLINE}`);
   }
 }
+
+const UNSURE =
+  "The request was sent once and not repeated, because it may have reached Taiga: what it creates may have been created. Look for it by its title (a list tool or taiga_search) before creating it again. ";
 
 async function limited(response: Response, max: number, what: string): Promise<Buffer> {
   const reader = response.body?.getReader();
@@ -284,14 +310,23 @@ const clip = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max)}… (cut: the first ${max} of ${text.length} characters)` : text;
 const plain = (name: unknown) => String(name).replace(/[\p{Cc}\p{Cf}]/gu, "");
 
-function loadProject(client: TaigaClient, project: string): Promise<any> {
-  return /^\d+$/.test(project) ? client.get(`/projects/${project}`) : client.get("/projects/by_slug", { slug: project });
+async function loadProject(client: TaigaClient, project: string): Promise<any> {
+  try {
+    return await (/^\d+$/.test(project) ? client.get(`/projects/${project}`) : client.get("/projects/by_slug", { slug: project }));
+  } catch (error) {
+    if (missing(error)) {
+      throw new Error(`Unknown project "${oneLine(project)}": taiga_projects_list gives the slugs.`);
+    }
+    throw error;
+  }
 }
+
+const shown = (name: unknown) => plain(oneLine(name));
 
 function byName(list: any[], value: string, what: string): number {
   const found = list.find((entry) => String(entry.id) === value.trim()) ?? list.find((entry) => same(entry.name, value));
   if (!found) {
-    throw new Error(`Unknown ${what} "${value}". Valid: ${list.map((entry) => entry.name).join(", ")}`);
+    throw new Error(`Unknown ${what} "${value}". Valid: ${list.map((entry) => shown(entry.name)).join(", ")}`);
   }
   return found.id;
 }
@@ -301,7 +336,7 @@ function memberFilter(project: any, value: string): number | "null" {
     return "null";
   }
   const members: any[] = project.members;
-  const usernames = (list: any[]) => list.map((m) => m.username).join(", ");
+  const usernames = (list: any[]) => list.map((m) => shown(m.username)).join(", ");
   const named = members.filter((m) => same(m.full_name, value) || same(m.full_name_display, value));
   const found = members.find((m) => String(m.id) === value.trim()) ?? members.find((m) => same(m.username, value)) ?? named[0];
   if (!found) {
@@ -321,7 +356,7 @@ function sprintFilter(project: any, value: string): number | "null" {
     project.milestones.find((m: any) => String(m.id) === value.trim()) ??
     project.milestones.find((m: any) => same(m.name, value) || same(m.slug, value));
   if (!found) {
-    const names = project.milestones.map((m: any) => m.name).join(", ") || "(no sprints)";
+    const names = project.milestones.map((m: any) => shown(m.name)).join(", ") || "(no sprints)";
     throw new Error(`Unknown sprint "${value}". Sprints: ${names}. Use "backlog" for no sprint.`);
   }
   return found.id;
@@ -468,10 +503,12 @@ const changed = line.extend({
   url: z.string().describe("Where a person sees the item"),
 });
 
+const statusLabel = (kind: Kind) => `${KINDS[kind].a.replace(/^an? /, "")} status`;
+
 function commonQuery(p: any, kind: Kind, args: any) {
   return {
     project: p.id,
-    status: args.status ? byName(p[KINDS[kind].statuses], args.status, `${kind} status`) : undefined,
+    status: args.status ? byName(p[KINDS[kind].statuses], args.status, statusLabel(kind)) : undefined,
     assigned_to: args.assignee ? memberFilter(p, args.assignee) : undefined,
     status__is_closed: args.closed,
     milestone: args.sprint ? sprintFilter(p, args.sprint) : undefined,
@@ -485,7 +522,16 @@ function commonQuery(p: any, kind: Kind, args: any) {
 async function list(client: TaigaClient, kind: Kind, args: any, extra: (p: any) => Promise<Record<string, unknown>> | Record<string, unknown> = () => ({})) {
   const p = await loadProject(client, args.project);
   const query = { ...commonQuery(p, kind, args), ...(await extra(p)) };
-  const result = await client.page(`/${KINDS[kind].path}`, query);
+  let result: { total: number; items: any[] };
+  try {
+    result = await client.page(`/${KINDS[kind].path}`, query);
+  } catch (error) {
+    if (!missing(error) || query.page <= 1) {
+      throw error;
+    }
+    const { total } = await client.page(`/${KINDS[kind].path}`, { ...query, page: 1, page_size: 1 });
+    throw new Error(`Page ${query.page} does not exist: with size ${query.page_size} the last page is ${Math.max(1, Math.ceil(total / query.page_size))}.`);
+  }
   return { total: result.total, page: query.page, size: query.page_size, items: result.items.map((item) => summary(p, kind, item)) };
 }
 
@@ -528,7 +574,7 @@ async function fieldsOf(client: TaigaClient, p: any, kind: Kind, args: any) {
   return {
     subject: args.subject,
     description: args.description,
-    status: args.status ? byName(p[KINDS[kind].statuses], args.status, `${kind} status`) : undefined,
+    status: args.status ? byName(p[KINDS[kind].statuses], args.status, statusLabel(kind)) : undefined,
     assigned_to: assignee === "null" ? null : assignee,
     user_story: args.userStory ? await idOf(client, p, args.userStory, "us") : undefined,
     milestone: sprint === "null" ? null : sprint,
@@ -576,7 +622,11 @@ const wikiPage = (client: TaigaClient, p: any, page: any, links: any[] | undefin
 const failureText = (error: unknown) => (error instanceof Error ? error.message : String(error)).replace(/ Nothing was changed\..*$/s, "").replace(/\.$/, "");
 
 const sprintName = z.string().min(1).describe("Name, slug or id of the sprint, as taiga_sprints_list and taiga_projects_get give it");
-const day = () => z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const realDate = (value: string) => {
+  const when = new Date(`${value}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(when.getTime()) && when.toISOString().startsWith(value);
+};
+const day = () => z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(realDate, "must be a real date, YYYY-MM-DD");
 const sprintShape = z.object({
   id: z.number(),
   name: z.string(),
@@ -953,7 +1003,7 @@ function registerTools(server: McpServer, client: TaigaClient) {
             result.history = entries.map((entry) => ({
               when: entry.created_at,
               who: entry.user?.username ?? entry.user?.name ?? null,
-              changed: Object.keys(entry.values_diff ?? {}),
+              changed: changedFields(entry.values_diff),
               ...(entry.comment ? { comment: clip(entry.comment, 300) } : {}),
             }));
           }
@@ -1084,6 +1134,25 @@ function registerTools(server: McpServer, client: TaigaClient) {
   );
 }
 
+const HISTORY_FIELDS: Record<string, string | null> = {
+  description_diff: "description",
+  description_html: "description",
+  blocked_note_diff: "blocked",
+  blocked_note_html: "blocked",
+  blocked_note: "blocked",
+  is_blocked: "blocked",
+  assigned_to: "assignee",
+  assigned_users: "assignees",
+  milestone: "sprint",
+  due_date: "dueDate",
+  kanban_order: null,
+  backlog_order: null,
+  sprint_order: null,
+};
+const changedFields = (diff: Record<string, unknown> | undefined) => [
+  ...new Set(Object.keys(diff ?? {}).flatMap((name) => (name in HISTORY_FIELDS ? (HISTORY_FIELDS[name] === null ? [] : [HISTORY_FIELDS[name]!]) : [name]))),
+];
+
 const modulesOf = (p: any) => ({
   backlog: Boolean(p.is_backlog_activated),
   kanban: Boolean(p.is_kanban_activated),
@@ -1098,6 +1167,7 @@ const itemChanges = {
   dueDate: z
     .string()
     .regex(/^(\d{4}-\d{2}-\d{2}|none)$/i)
+    .refine((value) => same(value, "none") || realDate(value), "dueDate must be a real date, YYYY-MM-DD")
     .optional()
     .describe('YYYY-MM-DD, or "none" for no due date'),
 };
@@ -1347,7 +1417,15 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
         const p = await loadProject(client, project);
         allow(p, "add", "sprint");
         ordered(start, finish);
-        return sprintOf(client, p, await client.send("POST", "/milestones", { project: p.id, name, estimated_start: start, estimated_finish: finish }));
+        const taken = () => new Error(`A sprint named "${shown(name)}" already exists in ${p.slug}: taiga_sprints_list shows it.`);
+        if ((p.milestones ?? []).some((m: any) => same(m.name, name))) {
+          throw taken();
+        }
+        try {
+          return sprintOf(client, p, await client.send("POST", "/milestones", { project: p.id, name, estimated_start: start, estimated_finish: finish }));
+        } catch (error) {
+          throw (error as { status?: number }).status === 400 && /duplicated|already exists/i.test((error as Error).message) ? taken() : error;
+        }
       }),
   );
 
@@ -1413,7 +1491,15 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
         const p = await loadProject(client, project);
         allow(p, "add", "wiki");
         const mayAddLink = can(p, "add_wiki_link");
-        const page = await client.send("POST", "/wiki", { project: p.id, slug, content });
+        let page: any;
+        try {
+          page = await client.send("POST", "/wiki", { project: p.id, slug, content });
+        } catch (error) {
+          if ((error as { status?: number }).status === 400 && /already exists/i.test((error as Error).message)) {
+            throw new Error(`The wiki page "${slug}" already exists: read it with taiga_wiki_get and edit it with taiga_wiki_update.`);
+          }
+          throw error;
+        }
         const links = (await linksOf(client, p, slug)) ?? [];
         if (links.length) {
           return wikiPage(client, p, page, links);

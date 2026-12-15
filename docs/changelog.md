@@ -43,6 +43,15 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- Errors that say what to do next: an unknown project names the value and `taiga_projects_list`; a creation that
+  may have reached Taiga says to look for it by its title before creating it again; a page past the end gives the
+  last page; a 400 of Taiga names the parameter of the tool (`dueDate`, `sprint`, `userStory`, `assignee`,
+  `start`, `finish`) with no internal path; a taken sprint name or wiki slug names the tool that reads it; a
+  refused read no longer says `Nothing was changed`; `user story status` where it said `us status`. Names from
+  Taiga in an error lose line breaks and control characters, a `dueDate` or a sprint day that is no real date
+  (`2026-02-30`) is refused before anything is sent, and the history gives `description`, `blocked`,
+  `assignees` and `sprint` where Taiga says `description_diff`, `blocked_note_html`, `assigned_users` and
+  `milestone`, without the order of the boards.
 - An address that answers with a web page where the API was expected says so and says to check `TAIGA_URL`, where
   the answer was read as empty.
 - Lists the server reads for itself come whole: the wiki pages and their side menu links, which Taiga cut at 30,
