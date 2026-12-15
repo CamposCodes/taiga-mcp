@@ -49,6 +49,8 @@ const rpc = (method, params) => Promise.race([
 
 const mine = new Map()
 const mineWiki = new Set()
+let wikiTitle
+let wikiLinkCreated = false
 const mineSprints = new Set()
 const described = new Map()
 async function call(name, args = {}) {
@@ -230,12 +232,28 @@ try {
   })
   const stamp = Date.now().toString(36)
   const wikiSlug = `teste-mcp-${stamp}`
+  wikiTitle = `${label} ${stamp}`
+  let wikiMenuNote
+  const wikiLinkHrefs = async () => {
+    const response = await fetch(`${env.TAIGA_URL.replace(/\/+$/, '')}/api/v1/wiki-links?project=${project.id}`, { method: 'GET', headers: { Authorization: `Bearer ${env.TAIGA_TOKEN}`, 'x-disable-pagination': 'True' } })
+    assert.ok(response.ok, `GET wiki-links answered ${response.status}`)
+    return (await response.json()).map((link) => link.href)
+  }
   await step('taiga_wiki_create, taiga_wiki_update and taiga_wiki_get create a page marked as a test and replace its text with the version read', async () => {
     if (!project.modules.wiki) return 'skipped: the project has no wiki module'
-    const page = await write('add_wiki_page', 'taiga_wiki_create', { project: slug, slug: wikiSlug, content: `# ${label}\n\n${note}` })
+    const page = await write('add_wiki_page', 'taiga_wiki_create', { project: slug, slug: wikiSlug, title: wikiTitle, content: `# ${label}\n\n${note}` })
     if (!page) return REFUSED
     mineWiki.add(wikiSlug)
     assert.ok(page.slug === wikiSlug && page.version >= 1 && page.url.includes(`/project/${slug}/wiki/${wikiSlug}`))
+    if (page.menu === null) {
+      assert.ok(page.warning, 'a page with menu null must carry a warning')
+      wikiMenuNote = 'the role cannot add wiki links: page created with menu null and a warning'
+    } else {
+      assert.equal(page.menu, wikiTitle)
+      wikiLinkCreated = true
+    }
+    const read = await call('taiga_wiki_get', { project: slug, slug: wikiSlug })
+    if (wikiLinkCreated && read.menu !== undefined) assert.equal(read.menu, wikiTitle)
     const text = `# ${label}\n\n${note} (edited)`
     const edited = await write('modify_wiki_page', 'taiga_wiki_update', { project: slug, slug: wikiSlug, content: text, version: page.version })
     if (!edited) return REFUSED
@@ -243,6 +261,7 @@ try {
     assert.match((await call('taiga_wiki_update', { project: slug, slug: wikiSlug, content: 'x', version: page.version })).error, /changed since you read it/)
     assert.equal((await call('taiga_wiki_get', { project: slug, slug: wikiSlug })).content, text)
     assert.ok((await call('taiga_wiki_list', { project: slug })).pages.some((entry) => entry.slug === wikiSlug))
+    return wikiMenuNote
   })
   const sprintName = keep ? `${label} Sprint ${stamp}` : `${label} Sprint`
   await step('taiga_sprints_create and taiga_sprints_update create a sprint marked as a test, move its days, close and reopen it, and take the test story in', async () => {
@@ -277,6 +296,10 @@ try {
       assert.equal((await call(tool, { project: slug, [key]: name, confirm: last.confirm })).deleted, true)
       assert.ok(asked.at(-1).includes(`"${name}"`))
       ;(kind === 'sprint' ? mineSprints : mineWiki).delete(name)
+      if (kind === 'wiki page' && wikiLinkCreated) {
+        assert.ok(!(await wikiLinkHrefs()).includes(wikiSlug), `the menu link of ${wikiSlug} is still in the wiki after the page was deleted`)
+        wikiLinkCreated = false
+      }
     }
     if (story && !mineSprints.has(sprintName)) assert.equal((await call('taiga_items_get', { project: slug, ref: story.ref })).sprint, null)
     const refusals = [mineWiki.size, mineSprints.size].filter(Boolean).length
@@ -318,7 +341,8 @@ try {
   })
 } finally {
   report.steps = steps
-  report.left = [...[...mine].map(([ref, kind]) => ({ ref, kind })), ...[...mineSprints].map((name) => ({ name, kind: 'sprint' })), ...[...mineWiki].map((slug) => ({ slug, kind: 'wiki' }))]
+  report.left = [...[...mine].map(([ref, kind]) => ({ ref, kind })), ...[...mineSprints].map((name) => ({ name, kind: 'sprint' })), ...[...mineWiki].map((slug) => ({ slug, kind: 'wiki', ...(wikiLinkCreated ? { menuLink: wikiTitle } : {}) }))]
+  if (wikiLinkCreated && !mineWiki.size) report.left.push({ href: wikiSlug, kind: 'wiki-link', menuLink: wikiTitle })
   rmSync(folder, { recursive: true, force: true })
   mkdirSync('docs/internal', { recursive: true })
   writeFileSync('docs/internal/live-test.json', JSON.stringify(report, null, 2) + '\n')

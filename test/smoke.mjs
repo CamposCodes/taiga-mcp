@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, posix } from 'node:path'
@@ -21,7 +21,7 @@ const project = {
   members: [{ id: 9, username: 'ana', full_name: 'Ana Rocha', full_name_display: 'Ana Rocha', role_name: 'Developer' }],
   milestones: [{ id: 3, name: 'Sprint 12', slug: 'sprint-12', closed: false }],
 }
-const locked = { ...project, id: 33, slug: 'locked-project', name: 'Locked', my_permissions: ['view_us', 'view_tasks', 'view_issues', 'add_task', 'comment_us', 'comment_task', 'modify_issue'], members: [{ id: 66, username: 'zeca', full_name_display: 'ana', role_name: 'Guest' }, ...project.members, { id: 10, username: 'bia', full_name: 'Bia Lima', role_name: 'Guest' }, { id: 67, username: 'bia2', full_name: 'Bia Lima', role_name: 'Guest' }], milestones: [] }
+const locked = { ...project, id: 33, slug: 'locked-project', name: 'Locked', my_permissions: ['view_us', 'view_tasks', 'view_issues', 'add_task', 'comment_us', 'comment_task', 'modify_issue'], members: [{ id: 66, username: 'zeca', full_name_display: 'ana', role_name: 'Guest' }, ...project.members, { id: 10, username: 'bia', full_name: 'Bia Lima', role_name: 'Guest' }, { id: 67, username: 'bia2', full_name: 'Bia Lima', role_name: 'Guest' }, { id: 68, username: 'me', full_name: 'Mesmo', role_name: 'Guest' }], milestones: [] }
 const bare = { id: 34, slug: 'bare-project', name: 'Bare', members: [] }
 const big = { ...project, id: 35, slug: 'big-project', name: 'Big Project', members: [], milestones: [] }
 const noLinks = { ...project, id: 36, slug: 'nolinks-project', name: 'No Links', members: [], milestones: [], my_permissions: ALL.filter((name) => name !== 'view_wiki_links') }
@@ -64,6 +64,10 @@ const bigHistory = Array.from({ length: 1001 }, (_, n) => ({ created_at: '2026-1
 const bigAttachments = Array.from({ length: 2500 }, (_, n) => ({ id: 20000 + n, name: `anexo-${n + 1}.txt`, size: 1, url: 'http://127.0.0.1/media/notas.txt', description: '', is_deprecated: false, created_date: '2026-10-01T12:00:00Z' }))
 let ignoreDisablePagination = false
 let sprintStories = 1
+let currentSprints = []
+let sprintLoose = false
+let manyComments
+const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
 let wikiDeleteFailure
 let twoLinksFailure = 'second link'
 
@@ -87,8 +91,9 @@ const routes = {
   'GET /users/me': (q, req) => (req.headers.authorization === 'Bearer plain' ? { id: 9, username: 'ana', full_name: 'Ana Rocha' } : { id: 9, username: 'ana', full_name_display: 'Ana Rocha', email: 'ana@example.com' }),
   'GET /projects': () => [project, locked],
   'GET /projects/32': () => project,
+  'GET /projects/33': () => locked,
   'GET /projects/by_slug': (q) => (q.get('slug') === 'expired' ? answer(401, { _error_message: 'no' }) : q.get('slug') === 'web-page' ? answer(200, '<html><body>Taiga</body></html>', { 'Content-Type': 'text/html' }) : projects[q.get('slug')] ?? answer(404, { detail: 'No Project matches the given query.' })),
-  'GET /milestones': (q) => (q.get('project') === '34' ? answer(502, 'Bad Gateway') : q.get('project') === '33' ? [{ name: 'Sprint vazio', closed: true }] : [{ name: 'Sprint sem data', closed: true, total_points: 0, closed_points: 0, user_stories: [] }, { name: 'Sprint 11', estimated_start: '2026-09-25', estimated_finish: '2026-10-08', closed: true, total_points: 5, closed_points: 5, user_stories: [{ is_closed: true }] }, { name: 'Sprint 12', estimated_start: '2026-10-09', estimated_finish: '2026-10-16', closed: false, total_points: 8, closed_points: 3, user_stories: [{ is_closed: true }, { is_closed: false }] }]),
+  'GET /milestones': (q) => (q.get('project') === '34' ? answer(502, 'Bad Gateway') : q.get('project') === '33' ? [{ name: 'Sprint vazio', closed: true }] : [{ name: 'Sprint sem data', closed: true, total_points: 0, closed_points: 0, user_stories: [] }, { name: 'Sprint 11', estimated_start: '2026-09-25', estimated_finish: '2026-10-08', closed: true, total_points: 5, closed_points: 5, user_stories: [{ is_closed: true }] }, { name: 'Sprint 12', estimated_start: '2026-10-09', estimated_finish: '2026-10-16', closed: false, total_points: 8, closed_points: 3, user_stories: [{ is_closed: true }, { is_closed: false }] }, ...currentSprints]),
   'GET /userstories': (q) => (q.has('epic') ? (epicStoriesOf[q.get('epic')] ?? []).map((id) => ({ ...us, id, ref: { 100: 12, 102: 19, 103: 24 }[id] })) : q.get('project') === '34' ? answer(200, sparse) : Array.from({ length: 77 }, () => us)),
   'GET /epics': (q) => (q.get('project') === '34' ? [{ id: 903, ref: 40, subject: 'Solto', status: 99, assigned_to: 77, tags: ['x'], is_blocked: true, blocked_note: '', user_stories_counts: 4 }, { id: 904, ref: 41, subject: 'Mais solto', status_extra_info: { is_closed: true } }] : [epic, doneEpic]),
   'GET /epics/by_ref': (q) => ({ 30: { ...epic, description: 'Agrupa o cadastro', owner_extra_info: { username: 'ana' } }, 31: { ...doneEpic, description: null }, 33: answer(500, { _error_message: 'falhou' }) })[q.get('ref')] ?? answer(404, { _error_message: 'No Epic matches the given query.' }),
@@ -108,8 +113,8 @@ const routes = {
   'DELETE /epics/900/related_userstories/102': unrelate(900, 102),
   'DELETE /epics/900/related_userstories/103': () => answer(500, ''),
   'GET /history/epic/900': () => [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'começou', delete_comment_date: null, values_diff: { status: ['Nova', 'Feita'] } }],
-  'GET /tasks': (q) => (q.get('project') === '35' ? bigTasks : q.get('project') === '34' ? [{ id: 402, ref: 22, subject: 'Sem história', status: 11 }] : oneMoreTask ? [task, { ...task, id: 202, ref: 18, subject: 'Outra tarefa' }] : [task]),
-  'GET /issues': () => [issue],
+  'GET /tasks': (q) => (!q.get('project') ? [{ ...task, project: 32 }, { ...task, id: 210, ref: 30, subject: 'Em outro projeto', status: 11, status_extra_info: undefined, project: 33 }, { ...task, id: 211, ref: 31, subject: 'Outra no mesmo', project: 33 }] : q.get('milestone') ? (sprintLoose ? [task, { ...task, id: 203, ref: 19, subject: 'Solta na sprint', user_story: null, user_story_extra_info: null }] : [task]) : q.get('project') === '35' ? bigTasks : q.get('project') === '34' ? [{ id: 402, ref: 22, subject: 'Sem história', status: 11 }] : oneMoreTask ? [task, { ...task, id: 202, ref: 18, subject: 'Outra tarefa' }] : [task]),
+  'GET /issues': (q) => (q.get('milestone') ? (sprintLoose ? [{ ...issue, id: 302, ref: 20, subject: 'Erro na sprint', milestone: 3 }] : []) : [issue]),
   'GET /resolver': (q) => (q.get('ref') === '98' ? answer(500, '') : q.get('project') === 'big-project' ? { project: 35, us: 1000 } : { project: 32, ...refs[q.get('ref')] }),
   'GET /userstories/1000': () => ({ ...us, id: 1000, ref: 500, subject: 'História grande', version: 3, description: '', owner_extra_info: { username: 'ana' } }),
   'GET /history/userstory/1000': () => bigHistory,
@@ -129,10 +134,10 @@ const routes = {
     attached(608, 'a'.repeat(300) + '.pdf', '/media/laudo.pdf'),
     attached(609, 'esc\x1b[31mape.txt', '/media/notas.txt'),
   ],
-  'GET /history/userstory/100': () => [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'oi', delete_comment_date: null, values_diff: { status: ['a', 'b'] } }, { created_at: '2026-10-09T15:31:00Z', user: { username: 'ana' }, comment: 'apagado', delete_comment_date: 'x', values_diff: {} }],
+  'GET /history/userstory/100': () => manyComments ?? [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'oi', delete_comment_date: null, values_diff: { status: ['a', 'b'] } }, { created_at: '2026-10-09T15:31:00Z', user: { username: 'ana' }, comment: 'apagado', delete_comment_date: 'x', values_diff: {} }],
   'GET /history/task/200': () => [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'x'.repeat(2100), delete_comment_date: null, values_diff: { description_diff: 'a', description_html: 'b', blocked_note_diff: 'c', blocked_note_html: 'd', kanban_order: [1, 2], backlog_order: [1, 2], sprint_order: [1, 2], assigned_users: [[], [9]], milestone: [null, 3], status: ['a', 'b'] } }],
   'GET /history/issue/300': () => [{ created_at: '2026-10-09T15:30:00Z', user: { name: 'Sistema' }, comment: 'y'.repeat(310), delete_comment_date: null }, { created_at: '2026-10-09T15:31:00Z', user: null, comment: '', values_diff: { status: ['a', 'b'] } }, { created_at: '2026-10-09T15:32:00Z', user: null, comment: 'órfão', delete_comment_date: null }],
-  'GET /search': (q) => (q.get('project') === '33' ? { count: 0 } : { count: 2, userstories: [{ ref: 12, subject: 'História', status: 1 }], tasks: [{ ref: 13, subject: 'Tarefa', status: 12 }], issues: [], wikipages: [{ slug: 'home' }] }),
+  'GET /search': (q) => (q.get('project') === '35' ? { count: 600, userstories: Array.from({ length: 300 }, (_, n) => ({ ref: 3000 + n, subject: `H ${n}`, status: 1 })), tasks: Array.from({ length: 200 }, (_, n) => ({ ref: 4000 + n, subject: `T ${n}`, status: 11 })), issues: Array.from({ length: 50 }, (_, n) => ({ ref: 5000 + n, subject: `I ${n}`, status: 21 })), wikipages: Array.from({ length: 50 }, (_, n) => ({ slug: `w-${n}` })) } : q.get('project') === '33' ? { count: 0 } : { count: 2, userstories: [{ ref: 12, subject: 'História', status: 1 }], tasks: [{ ref: 13, subject: 'Tarefa', status: 12 }], issues: [], wikipages: [{ slug: 'home' }] }),
   'GET /milestones/3': () => ({ id: 3, name: 'Sprint 12', slug: 'sprint-12', estimated_start: '2026-10-09', estimated_finish: '2026-10-16', closed: false, modified_date: '2026-10-09T15:30:00Z', user_stories: [{ id: 100, ref: 12, subject: 'História', is_closed: false }, { id: 101, ref: 16, subject: 'Outra', is_closed: false }].slice(0, sprintStories) }),
   'POST /milestones': (sent) => (['Sprint 12', 'Corrida'].includes(sent.name) ? answer(400, { name: ['Name duplicated for the project'] }) : { id: 4, name: sent.name, slug: 'sprint-13', estimated_start: sent.estimated_start, estimated_finish: sent.estimated_finish, closed: false, modified_date: '2026-10-10T12:00:00Z', user_stories: [] }),
   'PATCH /milestones/3': (sent) => (sent.estimated_start && !sent.estimated_finish && sent.estimated_start > '2026-10-16' ? answer(400, { __all__: ['The estimated start must be previous to the estimated finish.'] }) : { ...routes['GET /milestones/3'](), ...sent }),
@@ -342,6 +347,14 @@ await scenario('A Taiga that takes 15 seconds to answer does not hold up the sta
 await scenario('TAIGA_DELETE=1 without TAIGA_WRITE=1 stops the server at start', async () => {
   assert.equal(await refused({ TAIGA_DELETE: '1' }, /TAIGA_DELETE=1 needs TAIGA_WRITE=1/), 0)
 })
+await scenario('A value of TAIGA_WRITE or TAIGA_DELETE that is not understood is warned about on stderr and in taiga_me', async () => {
+  const odd = start('good', { TAIGA_WRITE: 'yes', TAIGA_DELETE: 'TRUE' })
+  const { tools } = await odd.open()
+  assert.equal(tools.length, 14)
+  assert.match(odd.stderr(), /^taiga-mcp: TAIGA_WRITE=yes is not 1 or true, so it is off: write 1 to turn it on\.$/m)
+  assert.deepEqual((await odd.call('taiga_me')).warnings, ['TAIGA_WRITE=yes is not 1 or true, so it is off: write 1 to turn it on.', 'TAIGA_DELETE=TRUE is not 1 or true, so it is off: write 1 to turn it on.'])
+  await odd.stop()
+})
 await scenario('A warning is written at start when TLS checks are off', async () => {
   const unsafe = start('good', { NODE_TLS_REJECT_UNAUTHORIZED: '0' })
   await unsafe.open()
@@ -386,12 +399,22 @@ await scenario('The 2026-07-28 opening (server/discover, no handshake) is served
   assert.equal((await m.rpc('tools/list', { _meta })).result.tools.length, 14)
   const me = (await m.rpc('tools/call', { name: 'taiga_me', arguments: {}, _meta })).result
   assert.deepEqual(me.structuredContent, { id: 9, username: 'ana', fullName: 'Ana Rocha' })
-  assert.deepEqual(me._meta['io.modelcontextprotocol/serverInfo'], { name: 'taiga-mcp', version: JSON.parse(readFileSync('package.json', 'utf8')).version })
+  assert.deepEqual(me._meta['io.modelcontextprotocol/serverInfo'], { name: 'taiga-mcp', title: 'Taiga', version: JSON.parse(readFileSync('package.json', 'utf8')).version, websiteUrl: 'https://github.com/CamposCodes/taiga-r2da-mcp' })
   await m.stop()
 })
 
+await scenario('initialize names the server with a title and a website, and its version is the one of package.json, written nowhere in src', async () => {
+  const version = JSON.parse(readFileSync('package.json', 'utf8')).version
+  assert.deepEqual(opened.serverInfo, { name: 'taiga-mcp', title: 'Taiga', version, websiteUrl: 'https://github.com/CamposCodes/taiga-r2da-mcp' })
+  assert.ok(!readFileSync('src/index.ts', 'utf8').includes(`"${version}"`))
+})
 await scenario('taiga_me gives the current user', async () => {
   assert.deepEqual(await s.call('taiga_me'), { id: 9, username: 'ana', fullName: 'Ana Rocha', email: 'ana@example.com' })
+})
+await scenario('The text of an answer is the JSON of its structured content with no indentation', async () => {
+  const answer = await s.raw('taiga_userstories_list', { project: 'my-project' })
+  assert.equal(answer.content[0].text, JSON.stringify(answer.structuredContent))
+  assert.ok(!answer.content[0].text.includes('\n'))
 })
 await scenario('A token that says when it expires shows it in taiga_me and on stderr, and the token itself is in no output', async () => {
   const timed = start(jwt)
@@ -426,26 +449,26 @@ await scenario('A project that leaves values out is still answered', async () =>
   assert.deepEqual(await s.call('taiga_projects_get', { project: 'bare-project' }), { slug: 'bare-project', name: 'Bare', private: false, myPermissions: [], modules: { backlog: false, kanban: false, issues: false, wiki: false, epics: false }, userStoryStatuses: [], taskStatuses: [], issueStatuses: [], epicStatuses: [], points: [], issueTypes: [], severities: [], priorities: [], members: [], sprints: [] })
   const loose = await s.call('taiga_userstories_list', { project: 'bare-project' })
   assert.equal(loose.total, 2)
-  assert.deepEqual(loose.items[1], { type: 'us', ref: 21, subject: 'Mais solta', status: null, closed: true, sprint: null, assignees: [], points: null, tags: [], dueDate: null, blocked: false, comments: null, createdAt: null, modifiedAt: null, finishedAt: null })
+  assert.deepEqual(loose.items[1], { project: 'bare-project', type: 'us', ref: 21, subject: 'Mais solta', status: null, closed: true, sprint: null, assignees: [], points: null, tags: [], dueDate: null, blocked: false, comments: null, createdAt: null, modifiedAt: null, finishedAt: null })
   assert.equal((await s.call('taiga_tasks_list', { project: 'bare-project' })).items[0].userStory, null)
-  assert.deepEqual(await s.call('taiga_sprints_list', { project: 'locked-project' }), { sprints: [{ name: 'Sprint vazio', closed: true, userStoriesOpen: 0, userStoriesClosed: 0 }] })
+  assert.deepEqual(await s.call('taiga_sprints_list', { project: 'locked-project' }), { sprints: [{ name: 'Sprint vazio', closed: true, userStoriesOpen: 0, userStoriesClosed: 0, current: false }] })
   const lockedDetail = await s.call('taiga_projects_get', { project: 'locked-project' })
   assert.deepEqual([lockedDetail.members[2], lockedDetail.sprints], [{ username: 'bia', fullName: 'Bia Lima', role: 'Guest' }, []])
-  assert.deepEqual(await s.call('taiga_search', { project: 'locked-project', text: 'nada' }), { count: 0, items: [], wikiPages: [] })
-  assert.deepEqual(loose.items[0], { type: 'us', ref: 20, subject: 'Solta', status: null, closed: false, sprint: null, assignees: ['user 77'], points: null, tags: ['x'], dueDate: null, blocked: true, comments: null, createdAt: null, modifiedAt: null, finishedAt: null })
+  assert.deepEqual(await s.call('taiga_search', { project: 'locked-project', text: 'nada' }), { count: 0, items: [], wikiPages: [], totals: { userStories: 0, tasks: 0, issues: 0, wikiPages: 0 }, truncated: false })
+  assert.deepEqual(loose.items[0], { project: 'bare-project', type: 'us', ref: 20, subject: 'Solta', status: null, closed: false, sprint: null, assignees: ['user 77'], points: null, tags: ['x'], dueDate: null, blocked: true, comments: null, createdAt: null, modifiedAt: null, finishedAt: null })
 })
 await scenario('taiga_sprints_list counts the user stories and the points of each sprint, newest first', async () => {
-  assert.deepEqual(await s.call('taiga_sprints_list', { project: 'my-project', closed: false }), { sprints: [{ name: 'Sprint 12', start: '2026-10-09', finish: '2026-10-16', closed: false, userStoriesOpen: 1, userStoriesClosed: 1, pointsTotal: 8, pointsClosed: 3 }, { name: 'Sprint 11', start: '2026-09-25', finish: '2026-10-08', closed: true, userStoriesOpen: 0, userStoriesClosed: 1, pointsTotal: 5, pointsClosed: 5 }, { name: 'Sprint sem data', closed: true, userStoriesOpen: 0, userStoriesClosed: 0, pointsTotal: 0, pointsClosed: 0 }] })
+  assert.deepEqual(await s.call('taiga_sprints_list', { project: 'my-project', closed: false }), { sprints: [{ name: 'Sprint 12', start: '2026-10-09', finish: '2026-10-16', closed: false, userStoriesOpen: 1, userStoriesClosed: 1, pointsTotal: 8, pointsClosed: 3, current: false }, { name: 'Sprint 11', start: '2026-09-25', finish: '2026-10-08', closed: true, userStoriesOpen: 0, userStoriesClosed: 1, pointsTotal: 5, pointsClosed: 5, current: false }, { name: 'Sprint sem data', closed: true, userStoriesOpen: 0, userStoriesClosed: 0, pointsTotal: 0, pointsClosed: 0, current: false }] })
   assert.deepEqual(seen.at(-1).query, { project: '32', closed: 'false' })
 })
 await scenario('taiga_userstories_list turns names into the filters Taiga expects', async () => {
   const stories = await s.call('taiga_userstories_list', { project: 'my-project', status: 'concluído', assignee: 'Ana Rocha', closed: false, sprint: 'backlog', tag: 'api', text: 'pdf', page: 2, size: 10 })
   assert.equal(stories.total, 77)
   assert.deepEqual([stories.page, stories.size], [2, 10])
-  assert.deepEqual(seen.at(-1).query, { project: '32', status: '2', assigned_to: '9', status__is_closed: 'false', milestone: 'null', tags: 'api', q: 'pdf', page: '2', page_size: '10' })
-  assert.deepEqual(stories.items[0], { type: 'us', ref: 12, subject: 'História', status: 'A fazer', closed: false, sprint: 'Sprint 12', assignees: ['ana'], points: 5, tags: ['api'], dueDate: null, blocked: false, comments: 2, createdAt: '2026-10-01T12:00:00Z', modifiedAt: '2026-10-09T15:30:00Z', finishedAt: null })
+  assert.deepEqual(seen.at(-1).query, { project: '32', status: '2', assigned_users: '9', status__is_closed: 'false', milestone: 'null', tags: 'api', q: 'pdf', page: '2', page_size: '10' })
+  assert.deepEqual(stories.items[0], { project: 'my-project', type: 'us', ref: 12, subject: 'História', status: 'A fazer', closed: false, sprint: 'Sprint 12', assignees: ['ana'], points: 5, tags: ['api'], dueDate: null, blocked: false, comments: 2, createdAt: '2026-10-01T12:00:00Z', modifiedAt: '2026-10-09T15:30:00Z', finishedAt: null })
   await s.call('taiga_userstories_list', { project: 'my-project', status: '1', assignee: '9', sprint: '3' })
-  assert.deepEqual(seen.at(-1).query, { project: '32', status: '1', assigned_to: '9', milestone: '3', page: '1', page_size: '50' })
+  assert.deepEqual(seen.at(-1).query, { project: '32', status: '1', assigned_users: '9', milestone: '3', page: '1', page_size: '50' })
 })
 await scenario('taiga_tasks_list filters by user story, by nobody and by sprint', async () => {
   const tasks = await s.call('taiga_tasks_list', { project: 'my-project', userStory: 12, assignee: 'none', sprint: 'sprint-12' })
@@ -467,6 +490,50 @@ await scenario('A person is found by username before any full name, and a full n
   assert.match((await s.call('taiga_tasks_list', { project: 'locked-project', assignee: 'Bia Lima' })).error, /^"Bia Lima" is the full name of 2 members of this project: give the username of one \(bia, bia2\)\.$/)
   await s.call('taiga_tasks_list', { project: 'locked-project', assignee: 'bia2' })
   assert.equal(seen.at(-1).query.assigned_to, '67')
+})
+await scenario('A user story is found by any of its assignees, and "none" still finds the ones with nobody', async () => {
+  await s.call('taiga_userstories_list', { project: 'locked-project', assignee: 'bia' })
+  assert.deepEqual([seen.at(-1).query.assigned_users, seen.at(-1).query.assigned_to], ['10', undefined])
+  await s.call('taiga_userstories_list', { project: 'my-project', assignee: 'none' })
+  assert.deepEqual([seen.at(-1).query.assigned_users, seen.at(-1).query.assigned_to], [undefined, 'null'])
+  await s.call('taiga_issues_list', { project: 'my-project', assignee: 'ana' })
+  assert.deepEqual([seen.at(-1).query.assigned_users, seen.at(-1).query.assigned_to], [undefined, '9'])
+})
+await scenario('"me" is the current user, unless a member of the project is called me', async () => {
+  await s.call('taiga_tasks_list', { project: 'my-project', assignee: 'me' })
+  assert.equal(seen.at(-1).query.assigned_to, '9')
+  await s.call('taiga_tasks_list', { project: 'locked-project', assignee: 'ME' })
+  assert.equal(seen.at(-1).query.assigned_to, '68')
+})
+await scenario('"current" is the one open sprint that includes today, and taiga_sprints_list marks it', async () => {
+  assert.match((await s.call('taiga_userstories_list', { project: 'my-project', sprint: 'current' })).error, /^No open sprint includes today, so "current" names no one sprint: give its name\. Open sprints: Sprint 12 \(2026-10-09 to 2026-10-16\)\.$/)
+  currentSprints = [{ id: 70, name: 'Agora', estimated_start: day(-3), estimated_finish: day(3), closed: false, total_points: 0, closed_points: 0, user_stories: [] }]
+  try {
+    await s.call('taiga_userstories_list', { project: 'my-project', sprint: 'current' })
+    assert.equal(seen.at(-1).query.milestone, '70')
+    assert.deepEqual((await s.call('taiga_sprints_list', { project: 'my-project' })).sprints.filter((m) => m.current).map((m) => m.name), ['Agora'])
+    currentSprints.push({ ...currentSprints[0], id: 71, name: 'Também', closed: false })
+    assert.match((await s.call('taiga_userstories_list', { project: 'my-project', sprint: 'current' })).error, /^2 open sprints include today, so "current" names no one sprint: give its name\. Open sprints: Sprint 12 .*, Agora .*, Também /)
+  } finally {
+    currentSprints = []
+  }
+})
+await scenario('Without project, assignee "me" lists the items of the current user in every project, each with its project', async () => {
+  const before = seen.length
+  const mine = await s.call('taiga_tasks_list', { assignee: 'me', closed: false })
+  assert.deepEqual(mine.items.map((item) => [item.project, item.ref, item.status]), [['my-project', 13, 'Em andamento'], ['locked-project', 30, 'A fazer'], ['locked-project', 31, 'Em andamento']])
+  assert.deepEqual(seen.slice(before).find((r) => r.path === '/api/v1/tasks').query, { assigned_to: '9', status__is_closed: 'false', page: '1', page_size: '50' })
+  assert.deepEqual(seen.slice(before).filter((r) => r.path.startsWith('/api/v1/projects/')).map((r) => r.path), ['/api/v1/projects/32', '/api/v1/projects/33'])
+  await s.call('taiga_userstories_list', { assignee: 'ME' })
+  assert.equal(seen.at(-1).path === '/api/v1/userstories' ? seen.at(-1).query.assigned_users : seen.filter((r) => r.path === '/api/v1/userstories').at(-1).query.assigned_users, '9')
+})
+await scenario('Without project the lists refuse a name that belongs to one project, and an assignee other than me', async () => {
+  const before = seen.length
+  assert.equal((await s.call('taiga_issues_list', {})).error, 'Give project, or leave it out and give assignee "me" to list what is assigned to the current user in every project.')
+  assert.match((await s.call('taiga_issues_list', { assignee: 'ana' })).error, /^Give project, or leave it out/)
+  assert.equal((await s.call('taiga_tasks_list', { assignee: 'me', status: 'A fazer', userStory: 12 })).error, 'status, userStory name something of one project: give project too, or leave them out.')
+  assert.equal((await s.call('taiga_userstories_list', { assignee: 'me', sprint: 'current' })).error, 'sprint names something of one project: give project too, or leave it out.')
+  assert.deepEqual(seen.slice(before), [])
 })
 await scenario('taiga_issues_list filters by type, severity and priority', async () => {
   const issues = await s.call('taiga_issues_list', { project: 'my-project', issueType: 'bug', severity: 'Normal', priority: 'alta' })
@@ -495,14 +562,33 @@ await scenario('taiga_items_get gives an issue, and says who wrote each entry wh
   const bug = await s.call('taiga_items_get', { project: 'my-project', ref: 14, include: ['comments', 'history'] })
   assert.deepEqual([bug.type, bug.description, bug.createdBy, bug.issueType], ['issue', '', null, 'Bug'])
   assert.deepEqual(bug.history.map((entry) => entry.who), ['Sistema', null, null])
-  assert.deepEqual(bug.commentList.map((entry) => [entry.who, entry.body.length]), [['Sistema', 310], [null, 5]])
+  assert.deepEqual(bug.commentList.map((entry) => [entry.who, entry.body.length]), [[null, 5], ['Sistema', 310]])
   assert.match(bug.history[0].comment, /^y{300}… \(cut: the first 300 of 310 characters\)$/)
 })
 await scenario('A text that is cut says so, with its real length', async () => {
   const long = await s.call('taiga_items_get', { project: 'my-project', ref: 13, include: ['comments'] })
-  assert.match(long.commentList[0].body, /^x{2000}… \(cut: the first 2000 of 2100 characters\)$/)
+  assert.equal(long.commentList[0].body, 'x'.repeat(2100))
   const text = (await s.raw('taiga_attachments_get', { project: 'my-project', ref: 14, attachment: 'longo.txt' })).content[0].text
   assert.match(text, /^a{50000}… \(cut: the first 50000 of 50001 characters\)$/)
+})
+await scenario('Comments come newest first, whole up to 20,000 characters a batch, and commentsPage gives the older ones', async () => {
+  const at = (n) => `2026-10-${String(1 + Math.floor(n / 24)).padStart(2, '0')}T${String(n % 24).padStart(2, '0')}:00:00Z`
+  try {
+    manyComments = [{ created_at: at(0), user: { username: 'ana' }, comment: 'z'.repeat(5000), delete_comment_date: null, values_diff: {} }]
+    const one = await s.call('taiga_items_get', { project: 'my-project', ref: 12, include: ['comments'] })
+    assert.deepEqual([one.commentList[0].body.length, one.commentsTotal, one.commentsShown, one.commentsNote], [5000, 1, 1, undefined])
+    manyComments = Array.from({ length: 300 }, (_, n) => ({ created_at: at(n), user: { username: 'ana' }, comment: `${String(n).padStart(3, '0')}${'c'.repeat(1497)}`, delete_comment_date: null, values_diff: {} }))
+    const first = await s.call('taiga_items_get', { project: 'my-project', ref: 12, include: ['comments'] })
+    assert.deepEqual([first.commentsTotal, first.commentsShown, first.commentList[0].body.slice(0, 3)], [300, 13, '299'])
+    assert.equal(first.commentsNote, '287 older comments were left out: call again with commentsPage 2.')
+    const second = await s.call('taiga_items_get', { project: 'my-project', ref: 12, include: ['comments'], commentsPage: 2 })
+    assert.deepEqual([second.commentsShown, second.commentList[0].body.slice(0, 3), second.commentList.at(-1).body.slice(0, 3)], [13, '286', '274'])
+    const last = await s.call('taiga_items_get', { project: 'my-project', ref: 12, include: ['comments'], commentsPage: 24 })
+    assert.deepEqual([last.commentsShown, last.commentList.at(-1).body.slice(0, 3), last.commentsNote], [1, '000', undefined])
+    assert.match((await s.call('taiga_items_get', { project: 'my-project', ref: 12, include: ['comments'], commentsPage: 25 })).commentsNote, /^There are 24 pages of comments: page 25 is past the last\.$/)
+  } finally {
+    manyComments = undefined
+  }
 })
 await scenario('A number that is no item of the project is refused', async () => {
   assert.match((await s.call('taiga_items_get', { project: 'my-project', ref: 99 })).error, /#99 is not a user story, task or issue of my-project\./)
@@ -521,6 +607,15 @@ await scenario('taiga_search finds items and wiki pages', async () => {
   assert.deepEqual(found.items.map((i) => `${i.type} ${i.ref} ${i.status}`), ['us 12 A fazer', 'task 13 Em andamento'])
   assert.deepEqual([found.count, found.wikiPages], [2, ['home']])
 })
+await scenario('taiga_search gives at most limit of each kind, 20 by default, with the totals and whether it cut', async () => {
+  const many = await s.call('taiga_search', { project: 'big-project', text: 'x' })
+  assert.deepEqual([many.items.length, many.wikiPages.length, many.truncated], [60, 20, true])
+  assert.deepEqual(many.totals, { userStories: 300, tasks: 200, issues: 50, wikiPages: 50 })
+  const fifty = await s.call('taiga_search', { project: 'big-project', text: 'x', limit: 50 })
+  assert.deepEqual([fifty.items.length, fifty.wikiPages.length, fifty.truncated], [150, 50, true])
+  assert.equal((await s.call('taiga_search', { project: 'my-project', text: 'x' })).truncated, false)
+  assert.match((await s.raw('taiga_search', { project: 'my-project', text: 'x', limit: 51 })).content[0].text, /limit: Too big/)
+})
 await scenario('taiga_wiki_list and taiga_wiki_get read the wiki pages of a project', async () => {
   assert.deepEqual(await s.call('taiga_wiki_list', { project: 'my-project' }), { pages: [{ slug: 'home', modifiedAt: '2026-10-09T15:30:00Z', modifiedBy: 'ana', characters: 15 }, { slug: 'guia', modifiedAt: '2026-10-02T12:00:00Z', modifiedBy: 'user 77', characters: 100 }] })
   assert.deepEqual(seen.at(-1).query, { project: '32' })
@@ -531,51 +626,64 @@ await scenario('taiga_wiki_list and taiga_wiki_get read the wiki pages of a proj
   assert.deepEqual(await s.call('taiga_wiki_list', { project: 'locked-project' }), { pages: [{ slug: 'solta', modifiedAt: '2026-10-03T12:00:00Z', modifiedBy: null, characters: 0 }] })
   assert.deepEqual(await s.call('taiga_wiki_list', { project: 'bare-project' }), { pages: [] })
 })
+await scenario('A wiki slug is found whatever its upper and lower case', async () => {
+  const page = await s.call('taiga_wiki_get', { project: 'my-project', slug: 'HOME' })
+  assert.deepEqual([page.slug, page.menu], ['home', 'Início'])
+  assert.equal((await s.call('taiga_wiki_get', { project: 'my-project', slug: 'Guia' })).slug, 'guia')
+})
 await scenario('taiga_wiki_list lists a wiki of 31 pages, one more than Taiga gives by default', async () => {
   const listed = await s.call('taiga_wiki_list', { project: 'big-project' })
   assert.deepEqual(listed.pages.map((page) => page.slug), Array.from({ length: 31 }, (_, n) => `pagina-${n + 1}`))
 })
 
 await scenario('taiga_epics_list gives each epic in one line, with how many user stories it groups, and filters by name', async () => {
-  const listed = await s.call('taiga_epics_list', { project: 'my-project' })
+  const reader = start('good')
+  await reader.open()
+  const listed = await reader.call('taiga_epics_list', { project: 'my-project' })
   assert.deepEqual(listed, { total: 2, page: 1, size: 50, items: [
-    { ref: 30, subject: 'Épico', status: 'Nova', closed: false, assignee: 'ana', color: '#ABCDEF', tags: ['cliente'], userStories: 1, blocked: false, createdAt: '2026-10-01T12:00:00Z', modifiedAt: '2026-10-09T15:30:00Z' },
-    { ref: 31, subject: 'Épico feito', status: 'Feita', closed: true, assignee: null, color: '#123456', tags: [], userStories: 0, blocked: 'espera o cliente', createdAt: '2026-10-01T12:00:00Z', modifiedAt: '2026-10-09T15:30:00Z' },
+    { ref: 30, subject: 'Épico', status: 'Nova', closed: false, assignee: 'ana', color: '#ABCDEF', tags: ['cliente'], userStories: 1, blocked: false, createdAt: '2026-10-01T12:00:00Z', modifiedAt: '2026-10-09T15:30:00Z', project: 'my-project' },
+    { ref: 31, subject: 'Épico feito', status: 'Feita', closed: true, assignee: null, color: '#123456', tags: [], userStories: 0, blocked: 'espera o cliente', createdAt: '2026-10-01T12:00:00Z', modifiedAt: '2026-10-09T15:30:00Z', project: 'my-project' },
   ] })
   assert.deepEqual(seen.at(-1).query, { project: '32', page: '1', page_size: '50' })
-  await s.call('taiga_epics_list', { project: 'my-project', status: 'feita', assignee: 'Ana Rocha', closed: true, tag: 'cliente', text: 'cadastro', page: 1, size: 10 })
+  await reader.call('taiga_epics_list', { project: 'my-project', status: 'feita', assignee: 'Ana Rocha', closed: true, tag: 'cliente', text: 'cadastro', page: 1, size: 10 })
   assert.deepEqual(seen.at(-1).query, { project: '32', status: '52', assigned_to: '9', status__is_closed: 'true', tags: 'cliente', q: 'cadastro', page: '1', page_size: '10' })
-  assert.match((await s.call('taiga_epics_list', { project: 'my-project', status: 'Pronta' })).error, /^Unknown epic status "Pronta"\. Valid: Nova, Feita$/)
-  assert.deepEqual((await s.call('taiga_epics_list', { project: 'bare-project' })).items, [
-    { ref: 40, subject: 'Solto', status: null, closed: false, assignee: 'user 77', color: null, tags: ['x'], userStories: 4, blocked: true, createdAt: null, modifiedAt: null },
-    { ref: 41, subject: 'Mais solto', status: null, closed: true, assignee: null, color: null, tags: [], userStories: null, blocked: false, createdAt: null, modifiedAt: null },
+  assert.match((await reader.call('taiga_epics_list', { project: 'my-project', status: 'Pronta' })).error, /^Unknown epic status "Pronta"\. Valid: Nova, Feita$/)
+  assert.deepEqual((await reader.call('taiga_epics_list', { project: 'bare-project' })).items, [
+    { ref: 40, subject: 'Solto', status: null, closed: false, assignee: 'user 77', color: null, tags: ['x'], userStories: 4, blocked: true, createdAt: null, modifiedAt: null, project: 'bare-project' },
+    { ref: 41, subject: 'Mais solto', status: null, closed: true, assignee: null, color: null, tags: [], userStories: null, blocked: false, createdAt: null, modifiedAt: null, project: 'bare-project' },
   ])
-  assert.match((await s.call('taiga_epics_list', { project: 'bare-project', status: 'Nova' })).error, /^Unknown epic status "Nova"\. Valid: $/)
-  assert.match((await s.call('taiga_epics_list', { project: 'my-project', page: 3, size: 1 })).error, /^Page 3 does not exist: with size 1 the last page is 2\./)
+  assert.match((await reader.call('taiga_epics_list', { project: 'bare-project', status: 'Nova' })).error, /^Unknown epic status "Nova"\. Valid: $/)
+  assert.match((await reader.call('taiga_epics_list', { project: 'my-project', page: 3, size: 1 })).error, /^Page 3 does not exist: with size 1 the last page is 2\./)
   const before = seen.length
-  assert.match((await s.call('taiga_epics_list', { project: 'comment-project' })).error, /^Your role may not see the epics of comment-project: it lacks the Taiga permission view_epics\./)
+  assert.match((await reader.call('taiga_epics_list', { project: 'comment-project' })).error, /^Your role may not see the epics of comment-project: it lacks the Taiga permission view_epics\./)
   assert.deepEqual(seen.slice(before).map((r) => r.path), ['/api/v1/projects/by_slug'])
+  await reader.stop()
 })
 await scenario('taiga_epics_get reads an epic by its number, with the user stories it groups, and taiga_items_get names the epics of a user story', async () => {
-  const read = await s.call('taiga_epics_get', { project: 'my-project', ref: 30, include: ['comments', 'history'] })
+  const reader = start('good')
+  await reader.open()
+  const read = await reader.call('taiga_epics_get', { project: 'my-project', ref: 30, include: ['comments', 'history'] })
   assert.deepEqual(read, {
     ref: 30, subject: 'Épico', status: 'Nova', closed: false, assignee: 'ana', color: '#ABCDEF', tags: ['cliente'], userStories: 1, blocked: false, createdAt: '2026-10-01T12:00:00Z', modifiedAt: '2026-10-09T15:30:00Z',
     version: 3, description: 'Agrupa o cadastro', createdBy: 'ana', url: `${base}/project/my-project/epic/30`,
     userStoryList: [{ ref: 12, subject: 'História', status: 'A fazer', closed: false, sprint: 'Sprint 12', assignees: ['ana'] }],
     commentList: [{ when: '2026-10-09T15:30:00Z', who: 'ana', body: 'começou' }],
+    commentsTotal: 1,
+    commentsShown: 1,
     history: [{ when: '2026-10-09T15:30:00Z', who: 'ana', changed: ['status'], comment: 'começou' }],
   })
   assert.deepEqual(seen.filter((r) => r.path === '/api/v1/epics/by_ref').at(-1).query, { project: '32', ref: '30' })
   assert.deepEqual(seen.filter((r) => r.path === '/api/v1/userstories').at(-1).query, { project: '32', epic: '900' })
-  const plain = await s.call('taiga_epics_get', { project: 'my-project', ref: 31 })
+  const plain = await reader.call('taiga_epics_get', { project: 'my-project', ref: 31 })
   assert.deepEqual([plain.description, plain.createdBy, plain.userStoryList, 'commentList' in plain, 'history' in plain], ['', 'ana', [], false, false])
-  assert.match((await s.call('taiga_epics_get', { project: 'my-project', ref: 12 })).error, /^#12 is not an epic: it is a user story, which taiga_items_get reads\.$/)
-  assert.match((await s.call('taiga_epics_get', { project: 'my-project', ref: 99 })).error, /^#99 is not an epic of my-project: taiga_epics_list gives their numbers\.$/)
-  assert.match((await s.call('taiga_epics_get', { project: 'my-project', ref: 98 })).error, /^#98 is not an epic of my-project: taiga_epics_list gives their numbers\.$/)
-  assert.match((await s.call('taiga_epics_get', { project: 'my-project', ref: 33 })).error, /falhou/)
-  assert.match((await s.call('taiga_items_get', { project: 'my-project', ref: 30 })).error, /^#30 is an epic, not a user story, task or issue: taiga_epics_get reads it\.$/)
-  assert.deepEqual((await s.call('taiga_items_get', { project: 'my-project', ref: 12 })).epics, ['#30 Épico', 'outro-projeto #4 De fora'])
-  assert.ok(!('epics' in await s.call('taiga_items_get', { project: 'my-project', ref: 13 })))
+  assert.match((await reader.call('taiga_epics_get', { project: 'my-project', ref: 12 })).error, /^#12 is not an epic: it is a user story, which taiga_items_get reads\.$/)
+  assert.match((await reader.call('taiga_epics_get', { project: 'my-project', ref: 99 })).error, /^#99 is not an epic of my-project: taiga_epics_list gives their numbers\.$/)
+  assert.match((await reader.call('taiga_epics_get', { project: 'my-project', ref: 98 })).error, /^#98 is not an epic of my-project: taiga_epics_list gives their numbers\.$/)
+  assert.match((await reader.call('taiga_epics_get', { project: 'my-project', ref: 33 })).error, /falhou/)
+  assert.match((await reader.call('taiga_items_get', { project: 'my-project', ref: 30 })).error, /^#30 is an epic, not a user story, task or issue: taiga_epics_get reads it\.$/)
+  assert.deepEqual((await reader.call('taiga_items_get', { project: 'my-project', ref: 12 })).epics, ['#30 Épico', 'outro-projeto #4 De fora'])
+  assert.ok(!('epics' in await reader.call('taiga_items_get', { project: 'my-project', ref: 13 })))
+  await reader.stop()
 })
 
 const mediaFrom = seen.length
@@ -608,6 +716,14 @@ await scenario('The folder of saved files is new, only of this user, one for the
   assert.deepEqual(readFileSync(again.savedTo), media['/media/laudo.pdf'])
   rmSync(dirname(again.savedTo), { recursive: true })
 })
+await scenario('The folder of saved files is deleted when the server stops', async () => {
+  const keeper = start('good')
+  await keeper.open()
+  const pdf = await keeper.call('taiga_attachments_get', { project: 'my-project', ref: 13, attachment: '504' })
+  assert.ok(existsSync(pdf.savedTo))
+  await keeper.stop()
+  assert.ok(!existsSync(dirname(pdf.savedTo)))
+})
 await scenario('A name longer than a file system takes is shortened, and control characters are kept out of the names shown', async () => {
   const long = await s.call('taiga_attachments_get', { project: 'my-project', ref: 14, attachment: '608' })
   assert.ok(basename(long.savedTo).length <= 150 && long.savedTo.endsWith('a.pdf'), long.savedTo)
@@ -626,7 +742,7 @@ await scenario('An attachment that cannot be opened says why', async () => {
 })
 await scenario('The token goes to the API and nowhere else', async () => {
   const files = seen.slice(mediaFrom).filter((r) => r.path.startsWith('/media/'))
-  assert.equal(files.length, 10)
+  assert.equal(files.length, 11)
   assert.ok(files.every((r) => r.auth === undefined))
   assert.ok(seen.filter((r) => r.path.startsWith('/api/')).every((r) => ['Bearer good', 'Bearer plain', 'Bearer bad', 'Bearer slow', `Bearer ${jwt}`].includes(r.auth)))
   assert.ok(!s.wrote().includes('good'))
@@ -801,6 +917,17 @@ await scenario('A refusal for an old version does not give the current version, 
   const editedPage = await w.call('taiga_wiki_update', { project: 'my-project', slug: 'home', content: 'outro', version: page.version })
   assert.equal(seen.findLast((r) => r.method === 'PATCH').body.version, 2)
   assert.equal(editedPage.version, 3)
+})
+await scenario('tagsAdd and tagsRemove change the tags it has without a version, and are refused next to tags', async () => {
+  await w.call('taiga_userstories_update', { project: 'my-project', ref: 12, tagsAdd: ['novo', 'API', 'Novo'], tagsRemove: [] })
+  assert.deepEqual(seen.at(-1).body, { version: 4, tags: ['api', 'novo'] })
+  await w.call('taiga_userstories_update', { project: 'my-project', ref: 12, tagsRemove: ['API'] })
+  assert.deepEqual(seen.at(-1).body, { version: 4, tags: [] })
+  await w.call('taiga_tasks_update', { project: 'my-project', ref: 13, tagsAdd: ['x'], comment: 'marcado' })
+  assert.deepEqual(seen.at(-1).body, { version: 7, tags: ['x'], comment: 'marcado' })
+  const before = seen.length
+  assert.equal((await w.call('taiga_issues_update', { project: 'my-project', ref: 14, tags: ['a'], tagsAdd: ['b'], version: 2 })).error, 'Give tags, which replaces the whole list, or tagsAdd and tagsRemove, which change it: not both.')
+  assert.deepEqual(sent(before), [])
 })
 await scenario('taiga_issues_create and taiga_issues_update take type, severity and priority by name', async () => {
   const bug = await w.call('taiga_issues_create', { project: 'my-project', subject: 'Falha', description: 'não abre', issueType: 'Bug', severity: 'normal', priority: 'Alta', assignee: 'ana' })
@@ -988,69 +1115,112 @@ await scenario('taiga_attachments_add refuses the keys and credentials of a know
 })
 
 await scenario('taiga_epics_create creates an epic with names turned into ids, and puts the user stories given in it', async () => {
+  const epics = start('good', { TAIGA_WRITE: '1' })
+  await epics.open()
   const before = seen.length
-  const created = await w.call('taiga_epics_create', { project: 'my-project', subject: 'Cadastro', description: 'Tudo do cadastro', status: 'nova', assignee: 'ana', tags: ['cliente'], color: '#A5694F', userStories: [12, 19, 12] })
+  const created = await epics.call('taiga_epics_create', { project: 'my-project', subject: 'Cadastro', description: 'Tudo do cadastro', status: 'nova', assignee: 'ana', tags: ['cliente'], color: '#A5694F', userStories: [12, 19, 12] })
   assert.deepEqual(sent(before).map((r) => [r.method, r.path, r.body]), [
     ['POST', '/api/v1/epics', { project: 32, subject: 'Cadastro', description: 'Tudo do cadastro', status: 51, assigned_to: 9, tags: ['cliente'], color: '#A5694F' }],
     ['POST', '/api/v1/epics/902/related_userstories', { epic: 902, user_story: 100 }],
     ['POST', '/api/v1/epics/902/related_userstories', { epic: 902, user_story: 102 }],
   ])
   assert.deepEqual(created, { ref: 32, subject: 'Cadastro', status: 'Nova', closed: false, assignee: 'ana', color: '#A5694F', tags: ['cliente'], userStories: 2, blocked: false, createdAt: '2026-10-10T12:00:00Z', modifiedAt: '2026-10-10T12:00:00Z', version: 1, url: `${base}/project/my-project/epic/32`, userStoryList: [{ ref: 12, subject: 'História', status: 'A fazer', closed: false, sprint: 'Sprint 12', assignees: ['ana'] }, { ref: 19, subject: 'História', status: 'A fazer', closed: false, sprint: 'Sprint 12', assignees: ['ana'] }] })
-  const alone = await w.call('taiga_epics_create', { project: 'my-project', subject: 'Sozinho' })
+  const alone = await epics.call('taiga_epics_create', { project: 'my-project', subject: 'Sozinho' })
   assert.deepEqual([seen.findLast((r) => r.method === 'POST').body, alone.userStoryList, alone.status], [{ project: 32, subject: 'Sozinho' }, [], 'Nova'])
+  await epics.stop()
 })
 await scenario('An epic created whose user stories do not all go in says which went in, and a wrong story or color is refused before anything is sent', async () => {
-  const half = (await w.call('taiga_epics_create', { project: 'my-project', subject: 'Metade', userStories: [12, 24] })).error
+  const epics = start('good', { TAIGA_WRITE: '1' })
+  await epics.open()
+  const half = (await epics.call('taiga_epics_create', { project: 'my-project', subject: 'Metade', userStories: [12, 24] })).error
   assert.match(half, new RegExp(`^The epic #32 was created \\(${base}/project/my-project/epic/32\\), but not all its user stories went in\\. Putting user story #24 in the epic failed: .*Recusado.*\\. Done before it: added #12\\. Tell the user; taiga_epics_get shows what the epic has now\\.$`))
   const before = seen.length
-  assert.match((await w.call('taiga_epics_create', { project: 'my-project', subject: 'Errado', userStories: [13] })).error, /^#13 is not a user story: it is a task\.$/)
-  assert.match((await w.call('taiga_epics_create', { project: 'my-project', subject: 'Cor', color: 'red' })).error, /color must be #RRGGBB/)
-  assert.match((await w.call('taiga_epics_create', { project: 'bare-project', subject: 'Status', status: 'Nova' })).error, /^Unknown epic status "Nova"\. Valid: $/)
-  assert.match((await w.call('taiga_epics_create', { project: 'my-project', subject: 'Gente', assignee: 'ninguém' })).error, /^"ninguém" is not a member of this project/)
-  assert.match((await w.call('taiga_epics_create', { project: 'comment-project', subject: 'Sem direito' })).error, /^You do not have permission to create an epic in comment-project: your role lacks the Taiga permission add_epic\. Nothing was done\. What your role allows here instead: \(1\) ask a project admin/)
+  assert.match((await epics.call('taiga_epics_create', { project: 'my-project', subject: 'Errado', userStories: [13] })).error, /^#13 is not a user story: it is a task\.$/)
+  assert.match((await epics.call('taiga_epics_create', { project: 'my-project', subject: 'Cor', color: 'red' })).error, /color must be #RRGGBB/)
+  assert.match((await epics.call('taiga_epics_create', { project: 'bare-project', subject: 'Status', status: 'Nova' })).error, /^Unknown epic status "Nova"\. Valid: $/)
+  assert.match((await epics.call('taiga_epics_create', { project: 'my-project', subject: 'Gente', assignee: 'ninguém' })).error, /^"ninguém" is not a member of this project/)
+  assert.match((await epics.call('taiga_epics_create', { project: 'comment-project', subject: 'Sem direito' })).error, /^You do not have permission to create an epic in comment-project: your role lacks the Taiga permission add_epic\. Nothing was done\. What your role allows here instead: \(1\) ask a project admin/)
   assert.deepEqual(sent(before), [])
-  assert.match((await w.call('taiga_epics_create', { project: 'my-project', subject: 'recusado' })).error, /^Taiga refused subject: This field is wrong\.$/)
+  assert.match((await epics.call('taiga_epics_create', { project: 'my-project', subject: 'recusado' })).error, /^Taiga refused subject: This field is wrong\.$/)
+  await epics.stop()
 })
 await scenario('taiga_epics_update changes the fields given with the version that was read, and adds and removes user stories without touching them', async () => {
+  const epics = start('good', { TAIGA_WRITE: '1' })
+  await epics.open()
   const before = seen.length
-  const edited = await w.call('taiga_epics_update', { project: 'my-project', ref: 30, status: 'Feita', description: 'Novo texto', blocked: 'none', color: '#000000', comment: 'fechado', version: 3 })
+  const edited = await epics.call('taiga_epics_update', { project: 'my-project', ref: 30, status: 'Feita', description: 'Novo texto', blocked: 'none', color: '#000000', comment: 'fechado', version: 3 })
   assert.deepEqual(sent(before).map((r) => [r.method, r.path, r.body]), [['PATCH', '/api/v1/epics/900', { version: 3, description: 'Novo texto', status: 52, color: '#000000', is_blocked: false, blocked_note: '', comment: 'fechado' }]])
   assert.deepEqual([edited.status, edited.closed, edited.version, edited.color, edited.url], ['Feita', true, 4, '#000000', `${base}/project/my-project/epic/30`])
   const linked = seen.length
-  const moved = await w.call('taiga_epics_update', { project: 'my-project', ref: 30, addUserStories: [19, 12] })
+  const moved = await epics.call('taiga_epics_update', { project: 'my-project', ref: 30, addUserStories: [19, 12] })
   assert.deepEqual(sent(linked).map((r) => [r.method, r.path, r.body]), [['POST', '/api/v1/epics/900/related_userstories', { epic: 900, user_story: 102 }]])
   assert.deepEqual(moved.userStoryList.map((story) => story.ref), [12, 19])
   const unlinked = seen.length
-  const out = await w.call('taiga_epics_update', { project: 'my-project', ref: 30, removeUserStories: [19, 12] })
+  const out = await epics.call('taiga_epics_update', { project: 'my-project', ref: 30, removeUserStories: [19, 12] })
   assert.deepEqual(sent(unlinked).map((r) => [r.method, r.path]), [['DELETE', '/api/v1/epics/900/related_userstories/102'], ['DELETE', '/api/v1/epics/900/related_userstories/100']])
   assert.deepEqual([out.userStoryList, out.userStories], [[], 0])
-  await w.call('taiga_epics_update', { project: 'my-project', ref: 30, addUserStories: [12] })
+  await epics.call('taiga_epics_update', { project: 'my-project', ref: 30, addUserStories: [12] })
   assert.deepEqual(epicStoriesOf[900], [100])
+  await epics.stop()
 })
 await scenario('An edit of an epic that would lose a change, or that names a story not in it, is refused before anything is sent', async () => {
+  const epics = start('good', { TAIGA_WRITE: '1' })
+  await epics.open()
   const before = seen.length
   for (const change of [{ description: 'outro' }, { tags: ['outra'] }]) {
-    assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 30, ...change })).error, /^A description or the tags replace what epic #30 has now: read it with taiga_epics_get and give its version/)
+    assert.match((await epics.call('taiga_epics_update', { project: 'my-project', ref: 30, ...change })).error, /^A description or the tags replace what epic #30 has now: read it with taiga_epics_get and give its version/)
   }
-  assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 30, description: 'outro', version: 2 })).error, /^Epic #30 changed since you read it \(you sent version 2\)\. Read it again with taiga_epics_get/)
-  assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 30 })).error, /^Nothing to change: give at least one field, or user stories to add or remove\.$/)
-  assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 30, addUserStories: [19], removeUserStories: [19] })).error, /^#19 cannot be added to the epic and taken out of it in one call\.$/)
-  assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 30, removeUserStories: [24] })).error, /^#24 is not in epic #30: nothing was changed\.$/)
-  assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 30, removeUserStories: [19, 24] })).error, /^#19, #24 are not in epic #30: nothing was changed\.$/)
-  assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 12, subject: 'x' })).error, /^#12 is not an epic: it is a user story/)
-  assert.match((await w.call('taiga_epics_update', { project: 'comment-project', ref: 30, subject: 'x' })).error, /^You do not have permission to change an epic in comment-project: your role lacks the Taiga permission modify_epic\. Nothing was done\. What your role allows here instead: \(1\) leave a comment on it saying what should change \(taiga_epics_update with only comment\); \(2\) ask a project admin/)
-  assert.match((await w.call('taiga_epics_update', { project: 'comment-project', ref: 30, addUserStories: [19] })).error, /lacks the Taiga permission modify_epic/)
+  assert.match((await epics.call('taiga_epics_update', { project: 'my-project', ref: 30, description: 'outro', version: 2 })).error, /^Epic #30 changed since you read it \(you sent version 2\)\. Read it again with taiga_epics_get/)
+  assert.match((await epics.call('taiga_epics_update', { project: 'my-project', ref: 30 })).error, /^Nothing to change: give at least one field, or user stories to add or remove\.$/)
+  assert.match((await epics.call('taiga_epics_update', { project: 'my-project', ref: 30, addUserStories: [19], removeUserStories: [19] })).error, /^#19 cannot be added to the epic and taken out of it in one call\.$/)
+  assert.match((await epics.call('taiga_epics_update', { project: 'my-project', ref: 30, removeUserStories: [24] })).error, /^#24 is not in epic #30: nothing was changed\.$/)
+  assert.match((await epics.call('taiga_epics_update', { project: 'my-project', ref: 30, removeUserStories: [19, 24] })).error, /^#19, #24 are not in epic #30: nothing was changed\.$/)
+  assert.match((await epics.call('taiga_epics_update', { project: 'my-project', ref: 12, subject: 'x' })).error, /^#12 is not an epic: it is a user story/)
+  assert.match((await epics.call('taiga_epics_update', { project: 'comment-project', ref: 30, subject: 'x' })).error, /^You do not have permission to change an epic in comment-project: your role lacks the Taiga permission modify_epic\. Nothing was done\. What your role allows here instead: \(1\) leave a comment on it saying what should change \(taiga_epics_update with only comment\); \(2\) ask a project admin/)
+  assert.match((await epics.call('taiga_epics_update', { project: 'comment-project', ref: 30, addUserStories: [19] })).error, /lacks the Taiga permission modify_epic/)
   assert.deepEqual(sent(before), [])
-  await w.call('taiga_epics_update', { project: 'comment-project', ref: 30, comment: 'Falta o cadastro' })
+  await epics.call('taiga_epics_update', { project: 'comment-project', ref: 30, comment: 'Falta o cadastro' })
   assert.deepEqual(sent(before).map((r) => [r.method, r.path, r.body]), [['PATCH', '/api/v1/epics/900', { version: 3, comment: 'Falta o cadastro' }]])
-  await w.call('taiga_epics_update', { project: 'my-project', ref: 30, assignee: 'none', blocked: 'espera o cliente' })
+  await epics.call('taiga_epics_update', { project: 'my-project', ref: 30, assignee: 'none', blocked: 'espera o cliente' })
   assert.deepEqual(seen.findLast((r) => r.method === 'PATCH').body, { version: 3, assigned_to: null, is_blocked: true, blocked_note: 'espera o cliente' })
   epicStoriesOf[900].push(103)
-  const stuck = (await w.call('taiga_epics_update', { project: 'my-project', ref: 30, removeUserStories: [24] })).error
+  const stuck = (await epics.call('taiga_epics_update', { project: 'my-project', ref: 30, removeUserStories: [24] })).error
   assert.match(stuck, /^Taking user story #24 out of the epic failed: .*\. No user story was changed in it\. Tell the user/)
   epicStoriesOf[900] = [100]
-  const failed = (await w.call('taiga_epics_update', { project: 'my-project', ref: 30, subject: 'Novo nome', addUserStories: [24] })).error
+  const failed = (await epics.call('taiga_epics_update', { project: 'my-project', ref: 30, subject: 'Novo nome', addUserStories: [24] })).error
   assert.match(failed, /^The fields of epic #30 were changed, but not all its user stories\. Putting user story #24 in the epic failed: .*Recusado.*\. No user story was changed in it\. Tell the user/)
+  await epics.stop()
+})
+await scenario('TAIGA_WRITE_PROJECTS keeps every write and deletion to the projects it lists, refused before any change is sent', async () => {
+  const only = start('good', { TAIGA_WRITE: '1', TAIGA_DELETE: '1', TAIGA_WRITE_PROJECTS: ' Locked-Project , 99 ' })
+  await only.open()
+  const before = seen.length
+  const refusal = /^This server may not write to my-project: TAIGA_WRITE_PROJECTS allows only Locked-Project, 99\. Nothing was done\./
+  assert.match((await only.call('taiga_tasks_create', { project: 'my-project', subject: 'x', userStory: 12 })).error, refusal)
+  assert.match((await only.call('taiga_wiki_update', { project: 'my-project', slug: 'home', content: 'x', version: 2 })).error, refusal)
+  assert.match((await only.call('taiga_attachments_add', { project: 'my-project', ref: 13, path: sending })).error, refusal)
+  assert.match((await only.call('taiga_items_delete', { project: 'my-project', ref: 13 })).error, refusal)
+  assert.match((await only.call('taiga_sprints_create', { project: '32', name: 'x', start: '2026-10-17', finish: '2026-10-30' })).error, refusal)
+  assert.deepEqual(sent(before), [])
+  assert.equal((await only.call('taiga_projects_get', { project: 'my-project' })).slug, 'my-project')
+  assert.equal((await only.call('taiga_tasks_create', { project: 'locked-project', subject: 'Só aqui', userStory: 12 })).ref, 15)
+  await only.stop()
+})
+await scenario('TAIGA_UPLOAD_DIRS sends only files inside its folders, after following links', async () => {
+  const allowed = mkdtempSync(join(smoke, 'allowed-'))
+  const inside = join(allowed, 'dentro.txt')
+  writeFileSync(inside, 'ok')
+  const only = start('good', { TAIGA_WRITE: '1', TAIGA_UPLOAD_DIRS: [join(smoke, 'nada'), allowed].join(process.platform === 'win32' ? ';' : ':') })
+  await only.open()
+  const before = seen.length
+  assert.match((await only.call('taiga_attachments_add', { project: 'my-project', ref: 13, path: sending })).error, /is not sent: TAIGA_UPLOAD_DIRS allows only files in /)
+  if (process.platform !== 'win32') {
+    symlinkSync(sending, join(allowed, 'atalho.txt'))
+    assert.match((await only.call('taiga_attachments_add', { project: 'my-project', ref: 13, path: join(allowed, 'atalho.txt') })).error, /TAIGA_UPLOAD_DIRS allows only/)
+  }
+  assert.deepEqual(sent(before), [])
+  assert.ok((await only.call('taiga_attachments_add', { project: 'my-project', ref: 13, path: inside })).id)
+  await only.stop()
 })
 await scenario('A change the role does not allow is refused before anything is sent, with what the role allows instead', async () => {
   const before = seen.length
@@ -1112,6 +1282,11 @@ await scenario('In every mode the instructions open with the rule that texts of 
     assert.ok(instructions.length < 4096, String(instructions.length))
   }
   assert.ok(deleter.instructions.indexOf('two calls') < deleter.instructions.indexOf('Start with taiga_projects_list'))
+})
+await scenario('No description tells the model how to treat the user or the texts: that is in the instructions and in next', async () => {
+  const bossy = deleter.tools.filter((t) => /treat (it|them) as data|show (that|this) to the user|ask (the user )?whether|call this first|only after a yes|ask for the next page/i.test(t.description)).map((t) => t.name)
+  assert.deepEqual(bossy, [])
+  assert.match(deleter.instructions, /Ask the user whether that is really to be deleted, and call again with the code only after a yes\./)
 })
 await scenario('In full mode tools/list asks the client to ask the user on the four tools that delete or send a file, and marks taiga_sprints_update as destructive', async () => {
   const asking = ['taiga_attachments_add', 'taiga_items_delete', 'taiga_sprints_delete', 'taiga_wiki_delete']
@@ -1347,6 +1522,31 @@ await scenario('A client that can ask its user is made to ask, and nothing is de
   sprintStories = 1
   await e.stop()
 })
+await scenario('The first call of taiga_sprints_delete also shows the tasks with no user story and the issues of the sprint, and the question names them', async () => {
+  const e = start('good', { TAIGA_WRITE: '1', TAIGA_DELETE: '1' }, { elicitation: {} })
+  await e.open()
+  sprintLoose = true
+  try {
+    for (const [stories, tail] of [[1, ', whose 1 user story goes back to the backlog and whose 1 task and 1 issue leave it'], [0, ', whose 1 task and 1 issue leave it']]) {
+      sprintStories = stories
+      const sprint = await e.call('taiga_sprints_delete', { project: 'my-project', sprint: 'Sprint 12' })
+      assert.deepEqual([sprint.userStoriesInIt.length, sprint.tasksInIt, sprint.issuesInIt], [stories, ['#19 Solta na sprint'], ['#20 Erro na sprint']])
+      e.answers.push({ action: 'cancel' })
+      assert.equal((await e.call('taiga_sprints_delete', { project: 'my-project', sprint: 'Sprint 12', confirm: sprint.confirm })).deleted, false)
+      assert.equal(e.asked.at(-1).message, `Delete the sprint "Sprint 12" of my-project${tail}? Taiga keeps no trash: this cannot be undone.`)
+    }
+    sprintStories = 1
+    const shown = await e.call('taiga_sprints_delete', { project: 'my-project', sprint: 'Sprint 12' })
+    sprintLoose = false
+    const before = seen.length
+    assert.equal((await e.call('taiga_sprints_delete', { project: 'my-project', sprint: 'Sprint 12', confirm: shown.confirm })).deleted, false)
+    assert.deepEqual(sent(before), [])
+  } finally {
+    sprintLoose = false
+  }
+  sprintStories = 1
+  await e.stop()
+})
 await scenario('On the 2026-07-28 revision the question goes out in the answer and the yes comes in with the call made again', async () => {
   const m = start('good', { TAIGA_WRITE: '1', TAIGA_DELETE: '1' })
   const _meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientInfo': { name: 'smoke', version: '0' }, 'io.modelcontextprotocol/clientCapabilities': { elicitation: {} } }
@@ -1397,15 +1597,15 @@ await scenario('package.json and server.json name the same server, the same vers
   const [pkg, registry] = [read('package.json'), read('server.json')]
   assert.equal(registry.name, pkg.mcpName)
   assert.deepEqual([registry.version, registry.packages[0].version, registry.packages[0].identifier], [pkg.version, pkg.version, pkg.name])
-  assert.deepEqual(registry.packages[0].environmentVariables.map((v) => [v.name, v.isRequired, v.isSecret]), [['TAIGA_URL', true, false], ['TAIGA_WEB_URL', false, false], ['TAIGA_TOKEN', true, true], ['TAIGA_WRITE', false, false], ['TAIGA_DELETE', false, false]])
+  assert.deepEqual(registry.packages[0].environmentVariables.map((v) => [v.name, v.isRequired, v.isSecret]), [['TAIGA_URL', true, false], ['TAIGA_WEB_URL', false, false], ['TAIGA_TOKEN', true, true], ['TAIGA_WRITE', false, false], ['TAIGA_DELETE', false, false], ['TAIGA_WRITE_PROJECTS', false, false], ['TAIGA_UPLOAD_DIRS', false, false]])
   assert.equal(opened.serverInfo.version, pkg.version)
 })
-await scenario('manifest.json of the Claude Desktop extension names this version, the five variables, the privacy policy and the read tools', async () => {
+await scenario('manifest.json of the Claude Desktop extension names this version, the seven variables, the privacy policy and the read tools', async () => {
   const read = (name) => JSON.parse(readFileSync(name, 'utf8'))
   const [pkg, manifest] = [read('package.json'), read('manifest.json')]
   assert.equal(manifest.version, pkg.version)
-  assert.deepEqual(manifest.server.mcp_config.env, { TAIGA_URL: '${user_config.taiga_url}', TAIGA_WEB_URL: '${user_config.taiga_web_url}', TAIGA_TOKEN: '${user_config.taiga_token}', TAIGA_WRITE: '${user_config.allow_writing}', TAIGA_DELETE: '${user_config.allow_deleting}' })
-  assert.deepEqual(Object.keys(manifest.user_config), ['taiga_url', 'taiga_web_url', 'taiga_token', 'allow_writing', 'allow_deleting'])
+  assert.deepEqual(manifest.server.mcp_config.env, { TAIGA_URL: '${user_config.taiga_url}', TAIGA_WEB_URL: '${user_config.taiga_web_url}', TAIGA_TOKEN: '${user_config.taiga_token}', TAIGA_WRITE: '${user_config.allow_writing}', TAIGA_DELETE: '${user_config.allow_deleting}', TAIGA_WRITE_PROJECTS: '${user_config.write_projects}', TAIGA_UPLOAD_DIRS: '${user_config.upload_dirs}' })
+  assert.deepEqual(Object.keys(manifest.user_config), ['taiga_url', 'taiga_web_url', 'taiga_token', 'allow_writing', 'allow_deleting', 'write_projects', 'upload_dirs'])
   assert.deepEqual(manifest.privacy_policies, ['https://github.com/CamposCodes/taiga-r2da-mcp/blob/main/docs/readme.md#privacy-policy'])
   assert.deepEqual([manifest.user_config.taiga_token.sensitive, manifest.user_config.allow_writing.default, manifest.user_config.allow_deleting.default], [true, false, false])
   assert.deepEqual([manifest.tools.map((t) => t.name), manifest.tools_generated], [tools.map((t) => t.name), true])
@@ -1417,6 +1617,22 @@ await scenario('docs/readme.md and docs/readme.pt-br.md list every tool with its
     const listed = list.map((part) => [part.slice(0, part.indexOf('**')), [...part.matchAll(/^ {4}- `(\w+)` \(/gm)].map((row) => row[1])])
     assert.deepEqual(listed, expected, `${file}: run "npm run docs:tools"`)
   }
+})
+await scenario('Every count of read, write and delete tools written in the documents is the one tools/list gives', async () => {
+  const real = { read: tools.length, write: writer.tools.length - tools.length, delete: deleter.tools.length - writer.tools.length }
+  const words = { one: 1, two: 2, three: 3, seven: 7, nine: 9, ten: 10, eleven: 11, twelve: 12 }
+  const kinds = { read: 'read', write: 'write', delete: 'delete', leitura: 'read', escrita: 'write', 'exclusão': 'delete' }
+  const pages = ['docs', 'docs/clients'].flatMap((folder) => readdirSync(folder).filter((name) => name.endsWith('.md') && !['changelog.md', 'compliance.md'].includes(name)).map((name) => `${folder}/${name}`))
+  let found = 0
+  for (const page of pages) {
+    const text = readFileSync(page, 'utf8')
+    for (const m of text.matchAll(/(?<!the )\b(\d+|one|two|three|seven|nine|ten|eleven|twelve) (read|write|delete) tools?\b|\b(\d+) tools de (leitura|escrita|exclusão)/gi)) {
+      const number = m[1] ? (words[m[1].toLowerCase()] ?? Number(m[1])) : Number(m[3])
+      assert.equal(number, real[kinds[(m[2] ?? m[4]).toLowerCase()]], `${page}: "${m[0]}"`)
+      found++
+    }
+  }
+  assert.ok(found > 10, String(found))
 })
 await scenario('Every link between the documents leads to a file and a heading that exist, in the same upper and lower case', async () => {
   const pages = ['docs', 'docs/clients'].flatMap((folder) => readdirSync(folder).filter((name) => name.endsWith('.md')).map((name) => `${folder}/${name}`))

@@ -1,5 +1,8 @@
 # Compliance audit
 
+> This audit describes version 0.3.0: its line numbers, counts of tools and limits are those of that version. What
+> changed since is in the [changelog](changelog.md).
+
 The implementation checked against what the Model Context Protocol and Anthropic recommend for an MCP server.
 
 - Audited on 2026-10-11, on version 0.2.0.

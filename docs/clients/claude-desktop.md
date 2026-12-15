@@ -138,8 +138,8 @@ Source: the troubleshooting section of the page above.
 2. Check the syntax of `claude_desktop_config.json`.
 3. Read the logs. They are in `~/Library/Logs/Claude` on macOS and `%APPDATA%\Claude\logs` on Windows:
    `mcp.log` has the connections and their failures, and `mcp-server-taiga.log` has what this server writes to
-   stderr: the reason it stopped (`Missing environment variable ...`), or why its tools fail (`... the tools answer
-   with this error until it is solved: Taiga refused the token ...`).
+   stderr, including the reason it stopped (`Missing environment variable ...`) or, when it kept running, the
+   reason the check of the token failed (`Taiga refused the token ...`): in that case the tools return the same error.
 4. Run the server by hand, with the two variables set, to see the same message in the terminal:
    `npx -y @campos-codes/taiga-r2da-mcp@latest`.
 5. On Windows, the page has one more case, "ENOENT error and `${APPDATA}` in paths on Windows": "you may need to
@@ -206,7 +206,7 @@ The four fields come from `user_config` in the manifest. Each one becomes a vari
   the token ends up on a machine was not checked by this project.
 - Of an extension that is installed, the second page says: "Navigate to Settings > Extensions and click on the
   extension to review its settings." That an expired token is replaced there was not tried `[not verified]`.
-- The manifest lists the 10 read tools and says that more can appear, because the write tools and the delete
+- The manifest lists the 14 read tools and says that more can appear, because the write tools and the delete
   tool exist only with the two switches on.
 
 ### Update it

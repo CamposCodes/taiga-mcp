@@ -30,7 +30,9 @@
         "TAIGA_WEB_URL": "${user_config.taiga_web_url}",
         "TAIGA_TOKEN": "${user_config.taiga_token}",
         "TAIGA_WRITE": "${user_config.allow_writing}",
-        "TAIGA_DELETE": "${user_config.allow_deleting}"
+        "TAIGA_DELETE": "${user_config.allow_deleting}",
+        "TAIGA_WRITE_PROJECTS": "${user_config.write_projects}",
+        "TAIGA_UPLOAD_DIRS": "${user_config.upload_dirs}"
       }
     }
   },
@@ -65,6 +67,18 @@
       "title": "Allow deleting",
       "description": "Lets Claude delete user stories, tasks, issues, sprints and wiki pages. Taiga keeps no trash. It needs Allow writing",
       "default": false
+    },
+    "write_projects": {
+      "type": "string",
+      "title": "Projects to write to",
+      "description": "Optional. Slugs of the only projects where writing and deleting are allowed, split by commas. Empty: every project",
+      "required": false
+    },
+    "upload_dirs": {
+      "type": "string",
+      "title": "Folders to attach from",
+      "description": "Optional. The only folders files may be attached from, split by ; on Windows and : elsewhere. Empty: any folder",
+      "required": false
     }
   },
   "tools": [

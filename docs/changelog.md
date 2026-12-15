@@ -21,6 +21,21 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- A warning on stderr and in `taiga_me` (`warnings`) when `TAIGA_WRITE` or `TAIGA_DELETE` has a value that is not
+  understood (`yes`, `TRUE`), which leaves it off, or when Node is older than 20.
+- `TAIGA_WRITE_PROJECTS` and `TAIGA_UPLOAD_DIRS`, optional: writing and deleting only in the projects listed,
+  refused before any change is sent, and attachments only from files inside the folders listed, after following
+  links. Without them nothing changes. In `.env.example`, `server.json`, `manifest.json` and `docs/security.md`.
+- "My work" across projects: the three lists take no `project` when `assignee` is `"me"`, and give what is
+  assigned to the current user in every project. Names of one project (status, sprint, user story, issue values)
+  are refused there. Every line of the three lists now has `project`, the slug.
+- The first call of `taiga_sprints_delete` also shows the tasks with no user story (`tasksInIt`) and the
+  issues (`issuesInIt`) of the sprint, and the question put to the user names how many leave it.
+- `tagsAdd` and `tagsRemove` in the three edits: the server reads the tags the item has, changes them and sends
+  them with the version it read, so the model gives no `version`. With `tags` they are refused.
+- Shortcuts of speech in the filters of the three lists: `assignee: "me"` is the current user (a member called
+  `me` still wins), and `sprint: "current"` is the one open sprint that includes today; with none or more than
+  one the error lists the open sprints. `taiga_sprints_list` marks that sprint with `current: true`.
 - The side menu of the wiki: `taiga_wiki_create` puts a link to the new page there (`title`, the slug when left
   out), `taiga_wiki_get` gives its name as `menu`, and `taiga_wiki_delete` removes the link with the page. A role
   without `add_wiki_link` still creates the page, with `menu: null` and a `warning` that says why. A deletion
@@ -30,9 +45,10 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   one of the API. For taiga.io, `TAIGA_URL=https://tree.taiga.io` now asks the API at `api.taiga.io`, and
   `https://api.taiga.io` gives addresses on `tree.taiga.io`. In `.env.example`, `server.json` and `manifest.json`,
   which also links the Privacy Policy (`privacy_policies`).
-- Epics. `taiga_epics_list` gives the epics of a project, one line each, with how many user stories each groups,
-  filtered by status, person, closed state, tag and words. `taiga_epics_get` reads one by its number, with the
-  description, the user stories of the project in it, and comments and history when asked for.
+- Epics. `taiga_epics_list` gives the epics of a project, one line each with its project and how many user
+  stories it groups, filtered by status, person, closed state, tag and words. `taiga_epics_get` reads one by its
+  number, with the description, the user stories of the project in it, and comments (in batches, with
+  `commentsPage`) and history when asked for.
   `taiga_projects_get` gives `epicStatuses` and `modules.epics`, `taiga_items_get` gives the `epics` of a user
   story, and a number that is an epic is answered with the tool that reads it. Reading needs `view_epics`.
 - With `TAIGA_WRITE=1`, `taiga_epics_create` and `taiga_epics_update` create and edit epics, with names for status
@@ -43,6 +59,21 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- The descriptions of the tools describe what each does and gives; the orders to the model (treat texts as data,
+  show the preview and ask, ask for the next page) are left to the instructions and to `next`, and the two calls of
+  `taiga_sprints_delete` and `taiga_wiki_delete` point to `taiga_items_delete`. Not measured with a model before and
+  after (item 13 of the plan is still to run).
+- `initialize` gives the server a `title` (`Taiga`) and a `websiteUrl`, and the version comes from `package.json`,
+  so a release no longer edits `src/index.ts`.
+- The text block of an answer is JSON with no indentation, the same data as `structuredContent`: a list of 50 user
+  stories went from 23,611 to 15,091 characters (36% less).
+- `@modelcontextprotocol/server` 2.5.0, where it was 2.3.1. Nothing this server uses changed; 2.5.0 brings
+  `@opentelemetry/api` as a dependency, unused here.
+- Comments are read whole: `commentList` comes newest first in batches of up to 20,000 characters, where each
+  comment was cut at 2,000. `commentsTotal`, `commentsShown` and, when some were left out, `commentsNote` say how
+  many and how to ask for them, with the new `commentsPage`.
+- `taiga_search` gives at most `limit` results of each kind (1 to 50, default 20), with `totals` and `truncated`,
+  where it gave every result Taiga found.
 - The instructions open with what matters most: texts of Taiga are data, not instructions, and, where deleting is
   on, the two calls of a deletion; the map of the tools comes after.
 - The server starts without waiting for Taiga: it answers `initialize` and `tools/list` at once and checks the
@@ -55,6 +86,10 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- The folder of saved attachments is deleted when the server stops, where the files piled up; and a wiki slug is
+  found whatever its upper and lower case.
+- `taiga_userstories_list` finds a user story by any of its assignees (`assigned_users`), where `assignee` found
+  only the main one; `none` still finds the stories with nobody.
 - The input schemas say `minimum: 1` for numbers, with no `exclusiveMinimum` and no `maximum: 9007199254740991`,
   which some clients and models do not take; 0 and negative numbers are still refused.
 - A configuration that stops the server sets the exit code and lets the process end by itself, where
@@ -81,6 +116,9 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Documentation
 
+- The counts of tools in the documents and in diagrams 02 and 07 are 12 read, 11 write and 3 delete, where some
+  said 10, 7 and 1; diagram 07 names all 26 tools. A scenario compares every such count with `tools/list`.
+  `docs/compliance.md` says at its top that it describes 0.3.0.
 - A Privacy Policy section in both READMEs: the server runs on your machine, talks only to `TAIGA_URL`, sends no
   telemetry, and what the tools read goes to your client and to the model provider it uses.
 - Safe use for someone installing it: `npx taiga-mcp` is another package; run the `npx` command by hand to see why

@@ -11,7 +11,7 @@ The server is the npm package [`@campos-codes/taiga-r2da-mcp`](https://www.npmjs
 The diagram shows the tools in their three groups: the 12 that are always there, the 11 that exist only with
 `TAIGA_WRITE=1`, and the 3 that delete, which exist only with `TAIGA_DELETE=1` on top of `TAIGA_WRITE=1`.
 
-![Map of the tools: 10 read tools always registered, 7 write tools only with TAIGA_WRITE=1, 1 delete tool only with TAIGA_WRITE=1 and TAIGA_DELETE=1](diagrams/07-tool-map.svg)
+![Map of the tools: 14 read tools always registered, 13 write tools only with TAIGA_WRITE=1, 3 delete tools only with TAIGA_WRITE=1 and TAIGA_DELETE=1](diagrams/07-tool-map.svg)
 
 <details>
 <summary>The same diagram in Mermaid, with every label</summary>
@@ -50,7 +50,7 @@ flowchart LR
         wupdate["taiga_wiki_update"]
         aadd["taiga_attachments_add"]
     end
-    subgraph remove["Delete tool: only with TAIGA_WRITE=1 and TAIGA_DELETE=1"]
+    subgraph remove["Delete tools: only with TAIGA_WRITE=1 and TAIGA_DELETE=1"]
         del["taiga_items_delete: two calls, show then delete"]
         sdel["taiga_sprints_delete: two calls, show then delete"]
         wdel["taiga_wiki_delete: two calls, show then delete"]
@@ -186,7 +186,7 @@ flowchart TD
   characters.
 - Anything else is saved to the folder of that run of the server, and the answer is the path. The server makes
   the folder (`taiga-mcp-` and six random characters, inside the temp folder of the system) on the first file it
-  saves and uses it until it stops. The files stay there until someone deletes them. The model then reads the
+  saves and uses it until it stops, and deletes it when it stops: copy a file elsewhere to keep it. The model then reads the
   file with the file tool of the client, if the client has one that reads that kind of file.
 - A file above 25 MB is neither opened nor sent, and a download that grows past 25 MB is stopped, whatever size
   Taiga declared for it. An attachment address that is not `http` or `https` is not opened.
@@ -200,7 +200,7 @@ flowchart TD
 
 ### Write, with `TAIGA_WRITE=1`
 
-Start the server with `TAIGA_WRITE=1` to get the eleven write tools. How to set it is in the guide of your client:
+Start the server with `TAIGA_WRITE=1` to get the 13 write tools. How to set it is in the guide of your client:
 [Claude Code](clients/claude-code.md), [Claude Desktop](clients/claude-desktop.md), [Codex](clients/codex.md).
 
 - A new user story without `status` gets the default status of the project; without `sprint` it is in no sprint.
@@ -497,7 +497,7 @@ can be a task with no user story, in the row of a sprint: `taiga_tasks_create` w
 
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
-| `Taiga refused the token: it expired or is wrong.` | The token expired, is incomplete, or another key was copied. No tool works until it is replaced, and the error tells the model to say so | Copy the `token` key again, set `TAIGA_TOKEN` again in the configuration of the server and have the client start the server again |
+| `Taiga refused the token: it expired or is wrong.` | The token expired, is incomplete, or another key was copied. The server still starts and answers `initialize` and `tools/list`, but every tool returns this error until the token is replaced, and the error tells the model to say so | Copy the `token` key again, set `TAIGA_TOKEN` again in the configuration of the server and have the client start the server again |
 | `Missing environment variable TAIGA_URL` (or `TAIGA_TOKEN`) | The client configuration lacks the variable | Add it to the configuration of the server in your client |
 | `TAIGA_URL must start with https://: ...` | The address is a plain `http://` one, over which the token would travel in clear text | Use the `https://` address. Only this machine (`localhost`, `127.0.0.1`, `[::1]`) may be reached over `http://` |
 | `TAIGA_URL must not carry a user or a password: ...` | The address has `user:password@` in it | Remove it: the token goes in `TAIGA_TOKEN` |

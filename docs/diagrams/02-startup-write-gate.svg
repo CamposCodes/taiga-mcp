@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg viewBox="0 0 960 896" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="d-02-startup-write-gate-title d-02-startup-write-gate-desc" id="d-02-startup-write-gate-root">
         <title id="d-02-startup-write-gate-title">Start sequence and the TAIGA_WRITE gate</title>
-        <desc id="d-02-startup-write-gate-desc">Flowchart of the server start: it exits with code 1 when TAIGA_URL or TAIGA_TOKEN is missing or unsafe, or when Taiga refuses the token on GET /users/me, registers the 10 read tools, registers the 7 write tools only when TAIGA_WRITE is 1, and with them the tool that deletes only when TAIGA_DELETE is 1 too, then connects the stdio transport and is ready.</desc>
+        <desc id="d-02-startup-write-gate-desc">Flowchart of the server start: it exits with code 1 when TAIGA_URL or TAIGA_TOKEN is missing or unsafe, then listens on the stdio connection without waiting for the network, checks the token with GET /users/me in the background and only writes the result on stderr (an expired token or a Taiga that is down never ends the process, and each tool call returns the error), registers the 14 read tools, registers the 13 write tools only when TAIGA_WRITE is 1, and with them the tool that deletes only when TAIGA_DELETE is 1 too, and serves the connection.</desc>
         <defs>
       <style>#d-02-startup-write-gate-root { --color-paper:   #e6f6f4;
       --color-ink:     #212121;
@@ -37,12 +37,12 @@
           <line x1="440" y1="176" x2="560" y2="176" marker-end="url(#d-02-startup-write-gate-arrow)"/>
           <!-- environment check: yes -->
           <line x1="320" y1="216" x2="320" y2="248" marker-end="url(#d-02-startup-write-gate-arrow)"/>
-          <!-- GET /users/me to token check -->
-          <line x1="320" y1="296" x2="320" y2="320" marker-end="url(#d-02-startup-write-gate-arrow)"/>
-          <!-- token check: no, exit -->
-          <line x1="440" y1="360" x2="560" y2="360" marker-end="url(#d-02-startup-write-gate-arrow)"/>
-          <!-- token check: yes -->
-          <line x1="320" y1="400" x2="320" y2="464" marker-end="url(#d-02-startup-write-gate-arrow)"/>
+          <!-- serveStdio to the background check -->
+          <line x1="440" y1="272" x2="560" y2="272" stroke-dasharray="4,3" marker-end="url(#d-02-startup-write-gate-arrow)"/>
+          <!-- background check to stderr only -->
+          <line x1="680" y1="296" x2="680" y2="336" stroke-dasharray="4,3" marker-end="url(#d-02-startup-write-gate-arrow)"/>
+          <!-- serveStdio to tool registration, without waiting for the network -->
+          <line x1="320" y1="296" x2="320" y2="464" marker-end="url(#d-02-startup-write-gate-arrow)"/>
           <!-- read tools to write gate -->
           <line x1="320" y1="512" x2="320" y2="536" marker-end="url(#d-02-startup-write-gate-arrow)"/>
           <!-- write gate: no -->
@@ -58,15 +58,11 @@
         <!-- Arrow labels: 8px clear of the line, above horizontals and beside verticals -->
         <rect x="488" y="156" width="24" height="12" rx="2" fill="#f5f5f5"/>
         <rect x="328" y="228" width="28" height="12" rx="2" fill="#f5f5f5"/>
-        <rect x="488" y="340" width="24" height="12" rx="2" fill="#f5f5f5"/>
-        <rect x="328" y="404" width="28" height="12" rx="2" fill="#f5f5f5"/>
-        <rect x="484" y="556" width="32" height="12" rx="2" fill="#f5f5f5"/>
+                <rect x="484" y="556" width="32" height="12" rx="2" fill="#f5f5f5"/>
         <rect x="328" y="620" width="24" height="12" rx="2" fill="#f5f5f5"/>
         <g font-family="monospace" font-size="8" fill="#414147" text-anchor="middle" letter-spacing="0.08em">
           <text x="500" y="165">NO</text>
           <text x="342" y="237">YES</text>
-          <text x="500" y="349">NO</text>
-          <text x="342" y="413">YES</text>
           <text x="500" y="565" fill="#006557">YES</text>
           <text x="340" y="629">NO</text>
         </g>
@@ -88,22 +84,24 @@
           <text x="680" y="173">Exit 1</text>
           <text x="680" y="188" font-family="monospace" font-size="9" font-weight="400" fill="#555555">Variable missing or unsafe</text>
 
-          <!-- Step: GET /users/me -->
+          <!-- Step: serveStdio -->
           <rect x="200" y="248" width="240" height="48" rx="6" fill="#ffffff" stroke="#212121" stroke-width="1"/>
-          <text x="320" y="276" font-family="monospace">GET /users/me</text>
+          <text x="320" y="269">Listen on stdio</text>
+          <text x="320" y="284" font-family="monospace" font-size="9" font-weight="400" fill="#555555">serveStdio, no wait for the network</text>
 
-          <!-- Decision: token -->
-          <polygon points="320,320 440,360 320,400 200,360" fill="#ffffff" stroke="#212121" stroke-width="1"/>
-          <text x="320" y="364">Token accepted?</text>
+          <!-- Step: background check (dashed, runs beside the main path) -->
+          <rect x="560" y="248" width="240" height="48" rx="6" fill="#ffffff" stroke="#212121" stroke-width="1" stroke-dasharray="4,3"/>
+          <text x="680" y="269">Check in the background</text>
+          <text x="680" y="284" font-family="monospace" font-size="9" font-weight="400" fill="#555555">GET /users/me</text>
 
-          <!-- Exit (oval): token refused -->
+          <!-- Stderr only (oval): no exit -->
           <rect x="560" y="336" width="240" height="48" rx="24" fill="#ffffff" stroke="#555555" stroke-width="1"/>
-          <text x="680" y="357">Exit 1</text>
-          <text x="680" y="372" font-family="monospace" font-size="9" font-weight="400" fill="#555555">Taiga refused the token</text>
+          <text x="680" y="357">Stderr only, never an exit</text>
+          <text x="680" y="372" font-family="monospace" font-size="9" font-weight="400" fill="#555555">user line, or why it failed</text>
 
           <!-- Step: read tools -->
           <rect x="200" y="464" width="240" height="48" rx="6" fill="#ffffff" stroke="#212121" stroke-width="1"/>
-          <text x="320" y="492">Register the 10 read tools</text>
+          <text x="320" y="492">Register the 14 read tools</text>
 
           <!-- Decision: write gate (focal) -->
           <polygon points="320,536 440,576 320,616 200,576" fill="#dff5ec" stroke="#006557" stroke-width="1.5"/>
@@ -111,17 +109,17 @@
 
           <!-- Step: write tools (runs only past the gate, dashed) -->
           <rect x="560" y="552" width="240" height="48" rx="6" fill="#ffffff" stroke="#212121" stroke-width="1" stroke-dasharray="4,3"/>
-          <text x="680" y="574">Register the 7 write tools</text>
-          <text x="680" y="590" font-family="monospace" font-size="9" font-weight="400" fill="#555555">+1 that deletes, with TAIGA_DELETE=1</text>
+          <text x="680" y="574">Register the 13 write tools</text>
+          <text x="680" y="590" font-family="monospace" font-size="9" font-weight="400" fill="#555555">+3 that delete, with TAIGA_DELETE=1</text>
 
           <!-- Step: transport -->
           <rect x="200" y="680" width="240" height="48" rx="6" fill="#ffffff" stroke="#212121" stroke-width="1"/>
-          <text x="320" y="708">Connect the stdio transport</text>
+          <text x="320" y="708">Serve the connection</text>
 
           <!-- Ready (oval) -->
           <rect x="220" y="752" width="200" height="48" rx="24" fill="#ffffff" stroke="#555555" stroke-width="1"/>
-          <text x="320" y="773">Ready</text>
-          <text x="320" y="788" font-family="monospace" font-size="9" font-weight="400" fill="#555555">one status line on stderr</text>
+          <text x="320" y="773">initialize, tools/list answer</text>
+          <text x="320" y="788" font-family="monospace" font-size="9" font-weight="400" fill="#555555">a bad token shows in the tools</text>
         </g>
 
         <!-- Legend strip -->
