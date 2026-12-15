@@ -46,6 +46,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- `@modelcontextprotocol/server` 2.5.0, where it was 2.3.1. Nothing this server uses changed; 2.5.0 brings
+  `@opentelemetry/api` as a dependency, unused here.
 - Comments are read whole: `commentList` comes newest first in batches of up to 20,000 characters, where each
   comment was cut at 2,000. `commentsTotal`, `commentsShown` and, when some were left out, `commentsNote` say how
   many and how to ask for them, with the new `commentsPage`.
