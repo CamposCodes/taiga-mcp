@@ -1,4 +1,5 @@
 {
+  "Project slug or id, as returned by taiga_projects_list (e.g. \"my-project\"). Left out, assignee \"me\" lists across every project": "Slug ou id do projeto, como taiga_projects_list devolve (ex.: \"my-project\"). Sem ele, assignee \"me\" lista em todos os projetos",
   "With comments: which batch of comments, newest first, default 1. Each batch holds up to 20,000 characters": "Com comments: qual lote de comentários, do mais novo para o mais antigo, padrão 1. Cada lote tem até 20.000 caracteres",
   "Tags to add to the ones it has. Needs no version. Not with tags": "Etiquetas a somar às que o item tem. Não precisa de version. Não junto com tags",
   "Tags to take off, whatever the case. Needs no version. Not with tags": "Etiquetas a tirar, sem diferenciar maiúsculas. Não precisa de version. Não junto com tags",

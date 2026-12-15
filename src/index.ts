@@ -529,7 +529,10 @@ const storyRef = z.number().int().min(1).describe("Number of the user story (#12
 const taskRef = z.number().int().min(1).describe("Number of the task (#12 is 12)");
 const issueRef = z.number().int().min(1).describe("Number of the issue (#12 is 12)");
 const listFilters = {
-  project,
+  project: z
+    .string()
+    .optional()
+    .describe('Project slug or id, as returned by taiga_projects_list (e.g. "my-project"). Left out, assignee "me" lists across every project'),
   status: z.string().optional().describe('Status name, e.g. "In progress" (see taiga_projects_get)'),
   assignee: z.string().optional().describe('Username or full name of a member, "me" for the current user, or "none" (unassigned)'),
   closed: z.boolean().optional().describe("true: only in a closed status; false: only open"),
@@ -565,7 +568,7 @@ const line = z.object({
   modifiedAt: text,
   finishedAt: text,
 });
-const page = z.object({ total: z.number(), page: z.number(), size: z.number(), items: z.array(line) });
+const page = z.object({ total: z.number(), page: z.number(), size: z.number(), items: z.array(line.extend({ project: z.string().describe("Slug of the project of the item") })) });
 const changed = line.extend({
   version: count.describe("Version of the item after this write: give it back in the next edit of its description or tags"),
   url: z.string().describe("Where a person sees the item"),
@@ -589,7 +592,40 @@ function commonQuery(p: any, kind: Kind, args: any) {
   };
 }
 
+async function everywhere(client: TaigaClient, kind: Kind, args: any) {
+  if (args.assignee === undefined || !same(args.assignee, "me")) {
+    throw new Error('Give project, or leave it out and give assignee "me" to list what is assigned to the current user in every project.');
+  }
+  const named = ["status", "sprint", "userStory", "issueType", "severity", "priority"].filter((name) => args[name] !== undefined);
+  if (named.length) {
+    throw new Error(`${named.join(", ")} ${named.length === 1 ? "names" : "name"} something of one project: give project too, or leave ${named.length === 1 ? "it" : "them"} out.`);
+  }
+  const me = await client.me();
+  const query = {
+    [kind === "us" ? "assigned_users" : "assigned_to"]: me.id,
+    status__is_closed: args.closed,
+    tags: args.tag,
+    q: args.text,
+    page: args.page ?? 1,
+    page_size: args.size ?? 50,
+  };
+  const result = await client.page(`/${KINDS[kind].path}`, query);
+  const projects = new Map<unknown, Promise<any>>();
+  const items = [];
+  for (const item of result.items) {
+    if (!projects.has(item.project)) {
+      projects.set(item.project, loadProject(client, String(item.project)));
+    }
+    const p = await projects.get(item.project);
+    items.push({ ...summary(p, kind, item), project: p.slug });
+  }
+  return { total: result.total, page: query.page, size: query.page_size, items };
+}
+
 async function list(client: TaigaClient, kind: Kind, args: any, extra: (p: any) => Promise<Record<string, unknown>> | Record<string, unknown> = () => ({})) {
+  if (args.project === undefined) {
+    return everywhere(client, kind, args);
+  }
   const p = await loadProject(client, args.project);
   const query = { ...commonQuery(p, kind, await shortcuts(client, p, args)), ...(await extra(p)) };
   let result: { total: number; items: any[] };
@@ -602,7 +638,7 @@ async function list(client: TaigaClient, kind: Kind, args: any, extra: (p: any) 
     const { total } = await client.page(`/${KINDS[kind].path}`, { ...query, page: 1, page_size: 1 });
     throw new Error(`Page ${query.page} does not exist: with size ${query.page_size} the last page is ${Math.max(1, Math.ceil(total / query.page_size))}.`);
   }
-  return { total: result.total, page: query.page, size: query.page_size, items: result.items.map((item) => summary(p, kind, item)) };
+  return { total: result.total, page: query.page, size: query.page_size, items: result.items.map((item) => ({ ...summary(p, kind, item), project: p.slug })) };
 }
 
 async function resolve(client: TaigaClient, p: any, ref: number): Promise<{ kind: Kind; id: number }> {

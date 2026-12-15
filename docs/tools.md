@@ -276,7 +276,7 @@ than page * size.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `project` | string | yes | Project slug or id, as returned by taiga_projects_list (e.g. "my-project") |
+| `project` | string | no | Project slug or id, as returned by taiga_projects_list (e.g. "my-project"). Left out, assignee "me" lists across every project |
 | `status` | string | no | Status name, e.g. "In progress" (see taiga_projects_get) |
 | `assignee` | string | no | Username or full name of a member, "me" for the current user, or "none" (unassigned). A user story is found by any of its assignees |
 | `closed` | boolean | no | true: only in a closed status; false: only open |
@@ -297,6 +297,7 @@ than page * size.
   "size": 10,
   "items": [
     {
+      "project": "my-project",
       "type": "us",
       "ref": 12,
       "subject": "História",
@@ -334,7 +335,7 @@ page * size.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `project` | string | yes | Project slug or id, as returned by taiga_projects_list (e.g. "my-project") |
+| `project` | string | no | Project slug or id, as returned by taiga_projects_list (e.g. "my-project"). Left out, assignee "me" lists across every project |
 | `status` | string | no | Status name, e.g. "In progress" (see taiga_projects_get) |
 | `assignee` | string | no | Username or full name of a member, "me" for the current user, or "none" (unassigned) |
 | `closed` | boolean | no | true: only in a closed status; false: only open |
@@ -356,6 +357,7 @@ page * size.
   "size": 50,
   "items": [
     {
+      "project": "my-project",
       "type": "task",
       "ref": 13,
       "subject": "Tarefa",
@@ -392,7 +394,7 @@ total, so ask for the next page when total is larger than page * size.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `project` | string | yes | Project slug or id, as returned by taiga_projects_list (e.g. "my-project") |
+| `project` | string | no | Project slug or id, as returned by taiga_projects_list (e.g. "my-project"). Left out, assignee "me" lists across every project |
 | `status` | string | no | Status name, e.g. "In progress" (see taiga_projects_get) |
 | `assignee` | string | no | Username or full name of a member, "me" for the current user, or "none" (unassigned) |
 | `closed` | boolean | no | true: only in a closed status; false: only open |
@@ -416,6 +418,7 @@ total, so ask for the next page when total is larger than page * size.
   "size": 50,
   "items": [
     {
+      "project": "my-project",
       "type": "issue",
       "ref": 14,
       "subject": "Erro",

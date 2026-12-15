@@ -326,7 +326,7 @@ fails when the two differ. Example calls, example answers and errors of each too
   - Title: List user stories
   - Description: User stories of a project, one summary line each (no description). Combine filters to answer questions such as what is open in a sprint or unassigned. The answer has the total, so ask for the next page when total is larger than page * size.
   - Parameters:
-    - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
+    - `project` (string, optional): Project slug or id, as returned by taiga_projects_list (e.g. "my-project"). Left out, assignee "me" lists across every project
     - `status` (string, optional): Status name, e.g. "In progress" (see taiga_projects_get)
     - `assignee` (string, optional): Username or full name of a member, "me" for the current user, or "none" (unassigned). A user story is found by any of its assignees
     - `closed` (boolean, optional): true: only in a closed status; false: only open
@@ -340,7 +340,7 @@ fails when the two differ. Example calls, example answers and errors of each too
   - Title: List tasks
   - Description: Tasks of a project, each with the user story it belongs to. A task without a story belongs to a sprint. One summary line each (no description). The answer has the total, so ask for the next page when total is larger than page * size.
   - Parameters:
-    - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
+    - `project` (string, optional): Project slug or id, as returned by taiga_projects_list (e.g. "my-project"). Left out, assignee "me" lists across every project
     - `status` (string, optional): Status name, e.g. "In progress" (see taiga_projects_get)
     - `assignee` (string, optional): Username or full name of a member, "me" for the current user, or "none" (unassigned)
     - `closed` (boolean, optional): true: only in a closed status; false: only open
@@ -355,7 +355,7 @@ fails when the two differ. Example calls, example answers and errors of each too
   - Title: List issues
   - Description: Issues (bugs, questions, improvements) of a project, one summary line each (no description). The answer has the total, so ask for the next page when total is larger than page * size.
   - Parameters:
-    - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
+    - `project` (string, optional): Project slug or id, as returned by taiga_projects_list (e.g. "my-project"). Left out, assignee "me" lists across every project
     - `status` (string, optional): Status name, e.g. "In progress" (see taiga_projects_get)
     - `assignee` (string, optional): Username or full name of a member, "me" for the current user, or "none" (unassigned)
     - `closed` (boolean, optional): true: only in a closed status; false: only open

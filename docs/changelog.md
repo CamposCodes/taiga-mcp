@@ -21,6 +21,9 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- "My work" across projects: the three lists take no `project` when `assignee` is `"me"`, and give what is
+  assigned to the current user in every project. Names of one project (status, sprint, user story, issue values)
+  are refused there. Every line of the three lists now has `project`, the slug.
 - The first call of `taiga_sprints_delete` also shows the tasks with no user story (`tasksInIt`) and the
   issues (`issuesInIt`) of the sprint, and the question put to the user names how many leave it.
 - `tagsAdd` and `tagsRemove` in the three edits: the server reads the tags the item has, changes them and sends

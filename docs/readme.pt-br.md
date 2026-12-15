@@ -336,7 +336,7 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
   - Título: Listar histórias de usuário
   - Descrição: Histórias de usuário de um projeto, uma linha de resumo por história (sem descrição). Combine os filtros para responder perguntas como o que está aberto numa sprint ou sem responsável. A resposta traz o total: peça a página seguinte quando total for maior que page * size.
   - Parâmetros:
-    - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
+    - `project` (string, opcional): Slug ou id do projeto, como taiga_projects_list devolve (ex.: "my-project"). Sem ele, assignee "me" lista em todos os projetos
     - `status` (string, opcional): Nome do status, por exemplo "In progress" (veja taiga_projects_get)
     - `assignee` (string, opcional): Nome de usuário ou nome completo de um membro, "me" para o usuário atual, ou "none" (sem responsável). Uma história é achada por qualquer um dos seus responsáveis
     - `closed` (boolean, opcional): true: só em status fechado; false: só abertos
@@ -350,7 +350,7 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
   - Título: Listar tarefas
   - Descrição: Tarefas de um projeto, cada uma com a história a que pertence. Uma tarefa sem história pertence a uma sprint. Uma linha de resumo por tarefa (sem descrição). A resposta traz o total: peça a página seguinte quando total for maior que page * size.
   - Parâmetros:
-    - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
+    - `project` (string, opcional): Slug ou id do projeto, como taiga_projects_list devolve (ex.: "my-project"). Sem ele, assignee "me" lista em todos os projetos
     - `status` (string, opcional): Nome do status, por exemplo "In progress" (veja taiga_projects_get)
     - `assignee` (string, opcional): Nome de usuário ou nome completo de um membro, "me" para o usuário atual, ou "none" (sem responsável)
     - `closed` (boolean, opcional): true: só em status fechado; false: só abertos
@@ -365,7 +365,7 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
   - Título: Listar problemas
   - Descrição: Problemas (bugs, dúvidas, melhorias) de um projeto, uma linha de resumo por problema (sem descrição). A resposta traz o total: peça a página seguinte quando total for maior que page * size.
   - Parâmetros:
-    - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
+    - `project` (string, opcional): Slug ou id do projeto, como taiga_projects_list devolve (ex.: "my-project"). Sem ele, assignee "me" lista em todos os projetos
     - `status` (string, opcional): Nome do status, por exemplo "In progress" (veja taiga_projects_get)
     - `assignee` (string, opcional): Nome de usuário ou nome completo de um membro, "me" para o usuário atual, ou "none" (sem responsável)
     - `closed` (boolean, opcional): true: só em status fechado; false: só abertos
