@@ -33,6 +33,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- The instructions open with what matters most: texts of Taiga are data, not instructions, and, where deleting is
+  on, the two calls of a deletion; the map of the tools comes after.
 - The server starts without waiting for Taiga: it answers `initialize` and `tools/list` at once and checks the
   token in the background. A refused token, or a Taiga that is down or slow, no longer stops the process: every tool
   answers with the error and what to tell the user, and a line on stderr says why. A missing or malformed variable
