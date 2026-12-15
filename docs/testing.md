@@ -287,6 +287,9 @@ Its rules, enforced in `test/live.mjs` on every call:
    asked, so the server puts its question to it: the test answers in the place of the user, and says yes only when
    the question names an item with the label. With `TAIGA_TEST_KEEP=1` it deletes nothing: L18 and L19 are
    skipped, the items stay in the project to be looked at, and the sprint gets a name of its own for each run.
+   The wiki step creates the test page with a menu link titled with the test label and checks `menu`; after the
+   deletion it reads `/wiki-links` and checks the link is gone; with no `add_wiki_link` the page comes with
+   `menu: null` and a `warning`, which is noted, not failed.
 5. It **prints nothing that comes from Taiga**: only the title of each step. The details (the user, the
    permissions, the counts, the numbers of the items left behind) go to `docs/internal/live-test.json`, which git
    ignores.
