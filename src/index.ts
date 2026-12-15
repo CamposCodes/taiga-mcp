@@ -40,6 +40,7 @@ const TIMEOUT = 30_000;
 const DOWNLOAD_TIMEOUT = 60_000;
 const MAX_ANSWER = 32 * 1024 * 1024;
 const PAGE_SIZE = 1000;
+const COMMENTS_BUDGET = 20_000;
 const MAX_PAGES = 50;
 const MAX_CALLS_PER_MINUTE = 120;
 const DELETE_WINDOW = 10 * 60_000;
@@ -1025,6 +1026,12 @@ function registerTools(server: McpServer, client: TaigaClient) {
         project,
         ref: itemRef,
         include: z.array(z.enum(["comments", "history"])).optional().describe("Extra sections to load"),
+        commentsPage: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe("With comments: which batch of comments, newest first, default 1. Each batch holds up to 20,000 characters"),
       }),
       outputSchema: line.extend({
         version: count.describe("Version of the item: give it back when editing its description or its tags"),
@@ -1034,7 +1041,10 @@ function registerTools(server: McpServer, client: TaigaClient) {
           z.object({ id: z.number(), name: z.string(), size: count, description: z.string().optional(), deprecated: z.boolean().optional(), createdAt: text }),
         ),
         taskList: z.array(z.object({ ref: z.number(), subject: z.string(), status: text, closed: z.boolean(), assignees: z.array(z.string()) })).optional(),
-        commentList: z.array(z.object({ when: text, who: text, body: z.string() })).optional(),
+        commentList: z.array(z.object({ when: text, who: text, body: z.string() })).optional().describe("Newest first"),
+        commentsTotal: z.number().optional().describe("How many comments the item has"),
+        commentsShown: z.number().optional().describe("How many of them are in commentList"),
+        commentsNote: z.string().optional().describe("Present when comments were left out: how many, and how to ask for them"),
         history: z.array(z.object({ when: text, who: text, changed: z.array(z.string()), comment: z.string().optional() })).optional(),
         historyTruncated: z
           .boolean()
@@ -1044,7 +1054,7 @@ function registerTools(server: McpServer, client: TaigaClient) {
       }),
       annotations: READ,
     },
-    ({ project, ref, include = [] }) =>
+    ({ project, ref, include = [], commentsPage = 1 }) =>
       run(async () => {
         const p = await loadProject(client, project);
         const { kind, id } = await resolve(client, p, ref);
@@ -1073,9 +1083,31 @@ function registerTools(server: McpServer, client: TaigaClient) {
             result.historyTotal = historyTotal;
           }
           if (include.includes("comments")) {
-            result.commentList = entries
+            const comments = entries
               .filter((entry) => entry.comment && !entry.delete_comment_date)
-              .map((entry) => ({ when: entry.created_at, who: entry.user?.username ?? entry.user?.name ?? null, body: clip(entry.comment, 2000) }));
+              .map((entry) => ({ when: entry.created_at, who: entry.user?.username ?? entry.user?.name ?? null, body: clip(entry.comment, COMMENTS_BUDGET) }))
+              .sort((a, b) => String(b.when ?? "").localeCompare(String(a.when ?? "")));
+            const batches: (typeof comments)[] = [];
+            let size = Infinity;
+            for (const comment of comments) {
+              if (size + comment.body.length > COMMENTS_BUDGET) {
+                batches.push([]);
+                size = 0;
+              }
+              batches.at(-1)!.push(comment);
+              size += comment.body.length;
+            }
+            const shownNow = batches[commentsPage - 1] ?? [];
+            const before = batches.slice(0, commentsPage - 1).reduce((sum, batch) => sum + batch.length, 0);
+            const after = comments.length - before - shownNow.length;
+            result.commentList = shownNow;
+            result.commentsTotal = comments.length;
+            result.commentsShown = shownNow.length;
+            if (after > 0 || (before > 0 && !shownNow.length)) {
+              result.commentsNote = after > 0
+                ? `${after} older ${after === 1 ? "comment was" : "comments were"} left out: call again with commentsPage ${commentsPage + 1}.`
+                : `There are ${batches.length} pages of comments: page ${commentsPage} is past the last.`;
+            }
           }
           if (include.includes("history")) {
             result.history = entries.map((entry) => ({

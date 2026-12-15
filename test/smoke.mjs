@@ -50,6 +50,7 @@ let ignoreDisablePagination = false
 let sprintStories = 1
 let currentSprints = []
 let sprintLoose = false
+let manyComments
 const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
 let wikiDeleteFailure
 let twoLinksFailure = 'second link'
@@ -98,7 +99,7 @@ const routes = {
     attached(608, 'a'.repeat(300) + '.pdf', '/media/laudo.pdf'),
     attached(609, 'esc\x1b[31mape.txt', '/media/notas.txt'),
   ],
-  'GET /history/userstory/100': () => [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'oi', delete_comment_date: null, values_diff: { status: ['a', 'b'] } }, { created_at: '2026-10-09T15:31:00Z', user: { username: 'ana' }, comment: 'apagado', delete_comment_date: 'x', values_diff: {} }],
+  'GET /history/userstory/100': () => manyComments ?? [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'oi', delete_comment_date: null, values_diff: { status: ['a', 'b'] } }, { created_at: '2026-10-09T15:31:00Z', user: { username: 'ana' }, comment: 'apagado', delete_comment_date: 'x', values_diff: {} }],
   'GET /history/task/200': () => [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'x'.repeat(2100), delete_comment_date: null, values_diff: { description_diff: 'a', description_html: 'b', blocked_note_diff: 'c', blocked_note_html: 'd', kanban_order: [1, 2], backlog_order: [1, 2], sprint_order: [1, 2], assigned_users: [[], [9]], milestone: [null, 3], status: ['a', 'b'] } }],
   'GET /history/issue/300': () => [{ created_at: '2026-10-09T15:30:00Z', user: { name: 'Sistema' }, comment: 'y'.repeat(310), delete_comment_date: null }, { created_at: '2026-10-09T15:31:00Z', user: null, comment: '', values_diff: { status: ['a', 'b'] } }, { created_at: '2026-10-09T15:32:00Z', user: null, comment: 'órfão', delete_comment_date: null }],
   'GET /search': (q) => (q.get('project') === '35' ? { count: 600, userstories: Array.from({ length: 300 }, (_, n) => ({ ref: 3000 + n, subject: `H ${n}`, status: 1 })), tasks: Array.from({ length: 200 }, (_, n) => ({ ref: 4000 + n, subject: `T ${n}`, status: 11 })), issues: Array.from({ length: 50 }, (_, n) => ({ ref: 5000 + n, subject: `I ${n}`, status: 21 })), wikipages: Array.from({ length: 50 }, (_, n) => ({ slug: `w-${n}` })) } : q.get('project') === '33' ? { count: 0 } : { count: 2, userstories: [{ ref: 12, subject: 'História', status: 1 }], tasks: [{ ref: 13, subject: 'Tarefa', status: 12 }], issues: [], wikipages: [{ slug: 'home' }] }),
@@ -490,14 +491,33 @@ await scenario('taiga_items_get gives an issue, and says who wrote each entry wh
   const bug = await s.call('taiga_items_get', { project: 'my-project', ref: 14, include: ['comments', 'history'] })
   assert.deepEqual([bug.type, bug.description, bug.createdBy, bug.issueType], ['issue', '', null, 'Bug'])
   assert.deepEqual(bug.history.map((entry) => entry.who), ['Sistema', null, null])
-  assert.deepEqual(bug.commentList.map((entry) => [entry.who, entry.body.length]), [['Sistema', 310], [null, 5]])
+  assert.deepEqual(bug.commentList.map((entry) => [entry.who, entry.body.length]), [[null, 5], ['Sistema', 310]])
   assert.match(bug.history[0].comment, /^y{300}… \(cut: the first 300 of 310 characters\)$/)
 })
 await scenario('A text that is cut says so, with its real length', async () => {
   const long = await s.call('taiga_items_get', { project: 'my-project', ref: 13, include: ['comments'] })
-  assert.match(long.commentList[0].body, /^x{2000}… \(cut: the first 2000 of 2100 characters\)$/)
+  assert.equal(long.commentList[0].body, 'x'.repeat(2100))
   const text = (await s.raw('taiga_attachments_get', { project: 'my-project', ref: 14, attachment: 'longo.txt' })).content[0].text
   assert.match(text, /^a{50000}… \(cut: the first 50000 of 50001 characters\)$/)
+})
+await scenario('Comments come newest first, whole up to 20,000 characters a batch, and commentsPage gives the older ones', async () => {
+  const at = (n) => `2026-10-${String(1 + Math.floor(n / 24)).padStart(2, '0')}T${String(n % 24).padStart(2, '0')}:00:00Z`
+  try {
+    manyComments = [{ created_at: at(0), user: { username: 'ana' }, comment: 'z'.repeat(5000), delete_comment_date: null, values_diff: {} }]
+    const one = await s.call('taiga_items_get', { project: 'my-project', ref: 12, include: ['comments'] })
+    assert.deepEqual([one.commentList[0].body.length, one.commentsTotal, one.commentsShown, one.commentsNote], [5000, 1, 1, undefined])
+    manyComments = Array.from({ length: 300 }, (_, n) => ({ created_at: at(n), user: { username: 'ana' }, comment: `${String(n).padStart(3, '0')}${'c'.repeat(1497)}`, delete_comment_date: null, values_diff: {} }))
+    const first = await s.call('taiga_items_get', { project: 'my-project', ref: 12, include: ['comments'] })
+    assert.deepEqual([first.commentsTotal, first.commentsShown, first.commentList[0].body.slice(0, 3)], [300, 13, '299'])
+    assert.equal(first.commentsNote, '287 older comments were left out: call again with commentsPage 2.')
+    const second = await s.call('taiga_items_get', { project: 'my-project', ref: 12, include: ['comments'], commentsPage: 2 })
+    assert.deepEqual([second.commentsShown, second.commentList[0].body.slice(0, 3), second.commentList.at(-1).body.slice(0, 3)], [13, '286', '274'])
+    const last = await s.call('taiga_items_get', { project: 'my-project', ref: 12, include: ['comments'], commentsPage: 24 })
+    assert.deepEqual([last.commentsShown, last.commentList.at(-1).body.slice(0, 3), last.commentsNote], [1, '000', undefined])
+    assert.match((await s.call('taiga_items_get', { project: 'my-project', ref: 12, include: ['comments'], commentsPage: 25 })).commentsNote, /^There are 24 pages of comments: page 25 is past the last\.$/)
+  } finally {
+    manyComments = undefined
+  }
 })
 await scenario('A number that is no item of the project is refused', async () => {
   assert.match((await s.call('taiga_items_get', { project: 'my-project', ref: 99 })).error, /#99 is not a user story, task or issue of my-project\./)

@@ -375,6 +375,7 @@ fails when the two differ. Example calls, example answers and errors of each too
     - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
     - `ref` (integer): Number of the user story, task or issue (#12 is 12)
     - `include` (list of "comments" or "history", optional): Extra sections to load
+    - `commentsPage` (integer, optional): With comments: which batch of comments, newest first, default 1. Each batch holds up to 20,000 characters
   - Read-only: **true**
 - **taiga_search**
   - Title: Search a project

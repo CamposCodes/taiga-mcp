@@ -385,6 +385,7 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
     - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
     - `ref` (integer): Número da história de usuário, da tarefa ou do problema (#12 é 12)
     - `include` (lista de "comments" ou "history", opcional): Seções extras a carregar
+    - `commentsPage` (integer, opcional): Com comments: qual lote de comentários, do mais novo para o mais antigo, padrão 1. Cada lote tem até 20.000 caracteres
   - Somente leitura: **true**
 - **taiga_search**
   - Título: Buscar num projeto
