@@ -998,6 +998,37 @@ await scenario('taiga_attachments_add refuses the keys and credentials of a know
   assert.ok(seen.at(-1).body.includes('filename="notas.txt"'))
 })
 
+await scenario('TAIGA_WRITE_PROJECTS keeps every write and deletion to the projects it lists, refused before any change is sent', async () => {
+  const only = start('good', { TAIGA_WRITE: '1', TAIGA_DELETE: '1', TAIGA_WRITE_PROJECTS: ' Locked-Project , 99 ' })
+  await only.open()
+  const before = seen.length
+  const refusal = /^This server may not write to my-project: TAIGA_WRITE_PROJECTS allows only Locked-Project, 99\. Nothing was done\./
+  assert.match((await only.call('taiga_tasks_create', { project: 'my-project', subject: 'x', userStory: 12 })).error, refusal)
+  assert.match((await only.call('taiga_wiki_update', { project: 'my-project', slug: 'home', content: 'x', version: 2 })).error, refusal)
+  assert.match((await only.call('taiga_attachments_add', { project: 'my-project', ref: 13, path: sending })).error, refusal)
+  assert.match((await only.call('taiga_items_delete', { project: 'my-project', ref: 13 })).error, refusal)
+  assert.match((await only.call('taiga_sprints_create', { project: '32', name: 'x', start: '2026-10-17', finish: '2026-10-30' })).error, refusal)
+  assert.deepEqual(sent(before), [])
+  assert.equal((await only.call('taiga_projects_get', { project: 'my-project' })).slug, 'my-project')
+  assert.equal((await only.call('taiga_tasks_create', { project: 'locked-project', subject: 'Só aqui', userStory: 12 })).ref, 15)
+  await only.stop()
+})
+await scenario('TAIGA_UPLOAD_DIRS sends only files inside its folders, after following links', async () => {
+  const allowed = mkdtempSync(join(smoke, 'allowed-'))
+  const inside = join(allowed, 'dentro.txt')
+  writeFileSync(inside, 'ok')
+  const only = start('good', { TAIGA_WRITE: '1', TAIGA_UPLOAD_DIRS: [join(smoke, 'nada'), allowed].join(process.platform === 'win32' ? ';' : ':') })
+  await only.open()
+  const before = seen.length
+  assert.match((await only.call('taiga_attachments_add', { project: 'my-project', ref: 13, path: sending })).error, /is not sent: TAIGA_UPLOAD_DIRS allows only files in /)
+  if (process.platform !== 'win32') {
+    symlinkSync(sending, join(allowed, 'atalho.txt'))
+    assert.match((await only.call('taiga_attachments_add', { project: 'my-project', ref: 13, path: join(allowed, 'atalho.txt') })).error, /TAIGA_UPLOAD_DIRS allows only/)
+  }
+  assert.deepEqual(sent(before), [])
+  assert.ok((await only.call('taiga_attachments_add', { project: 'my-project', ref: 13, path: inside })).id)
+  await only.stop()
+})
 await scenario('A change the role does not allow is refused before anything is sent, with what the role allows instead', async () => {
   const before = seen.length
   const refusedStory = (await w.call('taiga_userstories_create', { project: 'locked-project', subject: 'História nova' })).error
@@ -1368,15 +1399,15 @@ await scenario('package.json and server.json name the same server, the same vers
   const [pkg, registry] = [read('package.json'), read('server.json')]
   assert.equal(registry.name, pkg.mcpName)
   assert.deepEqual([registry.version, registry.packages[0].version, registry.packages[0].identifier], [pkg.version, pkg.version, pkg.name])
-  assert.deepEqual(registry.packages[0].environmentVariables.map((v) => [v.name, v.isRequired, v.isSecret]), [['TAIGA_URL', true, false], ['TAIGA_WEB_URL', false, false], ['TAIGA_TOKEN', true, true], ['TAIGA_WRITE', false, false], ['TAIGA_DELETE', false, false]])
+  assert.deepEqual(registry.packages[0].environmentVariables.map((v) => [v.name, v.isRequired, v.isSecret]), [['TAIGA_URL', true, false], ['TAIGA_WEB_URL', false, false], ['TAIGA_TOKEN', true, true], ['TAIGA_WRITE', false, false], ['TAIGA_DELETE', false, false], ['TAIGA_WRITE_PROJECTS', false, false], ['TAIGA_UPLOAD_DIRS', false, false]])
   assert.equal(opened.serverInfo.version, pkg.version)
 })
-await scenario('manifest.json of the Claude Desktop extension names this version, the five variables, the privacy policy and the read tools', async () => {
+await scenario('manifest.json of the Claude Desktop extension names this version, the seven variables, the privacy policy and the read tools', async () => {
   const read = (name) => JSON.parse(readFileSync(name, 'utf8'))
   const [pkg, manifest] = [read('package.json'), read('manifest.json')]
   assert.equal(manifest.version, pkg.version)
-  assert.deepEqual(manifest.server.mcp_config.env, { TAIGA_URL: '${user_config.taiga_url}', TAIGA_WEB_URL: '${user_config.taiga_web_url}', TAIGA_TOKEN: '${user_config.taiga_token}', TAIGA_WRITE: '${user_config.allow_writing}', TAIGA_DELETE: '${user_config.allow_deleting}' })
-  assert.deepEqual(Object.keys(manifest.user_config), ['taiga_url', 'taiga_web_url', 'taiga_token', 'allow_writing', 'allow_deleting'])
+  assert.deepEqual(manifest.server.mcp_config.env, { TAIGA_URL: '${user_config.taiga_url}', TAIGA_WEB_URL: '${user_config.taiga_web_url}', TAIGA_TOKEN: '${user_config.taiga_token}', TAIGA_WRITE: '${user_config.allow_writing}', TAIGA_DELETE: '${user_config.allow_deleting}', TAIGA_WRITE_PROJECTS: '${user_config.write_projects}', TAIGA_UPLOAD_DIRS: '${user_config.upload_dirs}' })
+  assert.deepEqual(Object.keys(manifest.user_config), ['taiga_url', 'taiga_web_url', 'taiga_token', 'allow_writing', 'allow_deleting', 'write_projects', 'upload_dirs'])
   assert.deepEqual(manifest.privacy_policies, ['https://github.com/CamposCodes/taiga-r2da-mcp/blob/main/docs/readme.md#privacy-policy'])
   assert.deepEqual([manifest.user_config.taiga_token.sensitive, manifest.user_config.allow_writing.default, manifest.user_config.allow_deleting.default], [true, false, false])
   assert.deepEqual([manifest.tools.map((t) => t.name), manifest.tools_generated], [tools.map((t) => t.name), true])

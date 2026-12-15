@@ -259,6 +259,8 @@ Only the name of the package is long: the command it installs is `taiga-mcp`, an
 | `TAIGA_TOKEN` | yes | Session token of Taiga 6, copied from the browser |
 | `TAIGA_WRITE` | no | `1` or `true` registers the 11 write tools. Any other value (`yes`, `on`, `TRUE`, `0`), or none, keeps the server read-only |
 | `TAIGA_DELETE` | no | `1` or `true` registers the 3 delete tools. It needs `TAIGA_WRITE` on as well: without it the server stops at start |
+| `TAIGA_WRITE_PROJECTS` | no | Slugs (or ids) of the only projects where writing and deleting are allowed, split by commas. A write elsewhere is refused before any change is sent |
+| `TAIGA_UPLOAD_DIRS` | no | The only folders `taiga_attachments_add` may send files from, split by `;` on Windows and `:` elsewhere. Links are followed before the check |
 
 The server reads these from its environment and from nowhere else. [`.env.example`](../.env.example) lists them.
 

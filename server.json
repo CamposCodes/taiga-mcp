@@ -50,6 +50,20 @@
           "format": "string",
           "isSecret": false,
           "name": "TAIGA_DELETE"
+        },
+        {
+          "description": "Slugs of the only projects where writing and deleting are allowed, split by commas; optional",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false,
+          "name": "TAIGA_WRITE_PROJECTS"
+        },
+        {
+          "description": "The only folders taiga_attachments_add may send files from, split by ; on Windows and : elsewhere; optional",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false,
+          "name": "TAIGA_UPLOAD_DIRS"
         }
       ]
     }

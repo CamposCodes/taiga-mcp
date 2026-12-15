@@ -21,6 +21,9 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- `TAIGA_WRITE_PROJECTS` and `TAIGA_UPLOAD_DIRS`, optional: writing and deleting only in the projects listed,
+  refused before any change is sent, and attachments only from files inside the folders listed, after following
+  links. Without them nothing changes. In `.env.example`, `server.json`, `manifest.json` and `docs/security.md`.
 - "My work" across projects: the three lists take no `project` when `assignee` is `"me"`, and give what is
   assigned to the current user in every project. Names of one project (status, sprint, user story, issue values)
   are refused there. Every line of the three lists now has `project`, the slug.

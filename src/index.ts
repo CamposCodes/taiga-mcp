@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { basename, join, sep } from "node:path";
+import { basename, delimiter, join, resolve as absolute, sep } from "node:path";
 import { z } from "zod";
 import { CLIENT_CAPABILITIES_META_KEY, McpServer, inputRequired, inputResponse, type CallToolResult, type InputRequiredResult } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
@@ -785,6 +785,8 @@ async function linksOf(client: TaigaClient, p: any, slug: string): Promise<any[]
 }
 
 let folder: string | undefined;
+let writeProjects: string[] | undefined;
+let uploadDirs: string[] | undefined;
 
 async function savingFolder(): Promise<string> {
   if (!folder || !(await stat(folder).catch(() => null))) {
@@ -821,6 +823,12 @@ async function sendable(path: string): Promise<string> {
         "folder where programs keep the data of the user, a key file, a file of the system or a network path). If it " +
         "really is to be sent, the user can copy it to another place under another name.",
     );
+  }
+  if (uploadDirs) {
+    const inside = await Promise.all(uploadDirs.map(async (allowed) => `${real}${sep}`.toLowerCase().startsWith(`${await realpath(allowed).catch(() => allowed)}${sep}`.toLowerCase())));
+    if (!inside.includes(true)) {
+      throw new Error(`${path} is not sent: TAIGA_UPLOAD_DIRS allows only files in ${uploadDirs.join(", ")}. Copy it to one of those folders first.`);
+    }
   }
   return real;
 }
@@ -1409,9 +1417,19 @@ async function deletion(server: McpServer, ctx: any, confirm: string | undefined
 }
 
 function registerWriting(server: McpServer, client: TaigaClient, remove: boolean) {
+  const load = async (project: string) => {
+    const p = await loadProject(client, project);
+    if (writeProjects && !writeProjects.some((allowed) => same(allowed, p.slug) || allowed === String(p.id))) {
+      throw new Error(
+        `This server may not write to ${p.slug}: TAIGA_WRITE_PROJECTS allows only ${writeProjects.join(", ")}. Nothing was done. Tell the user; ` +
+          "the list is in the configuration of this server.",
+      );
+    }
+    return p;
+  };
   const create = (kind: Kind) => (args: any) =>
     run(async () => {
-      const p = await loadProject(client, args.project);
+      const p = await load(args.project);
       allow(p, "add", kind);
       if (kind === "task" && args.userStory === undefined && !args.sprint) {
         throw new Error("A task needs a user story or a sprint: with neither it is on no board.");
@@ -1421,7 +1439,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
 
   const update = (kind: Kind) => (args: any) =>
     run(async () => {
-      const p = await loadProject(client, args.project);
+      const p = await load(args.project);
       const id = await idOf(client, p, args.ref, kind);
       const adjusting = args.tagsAdd !== undefined || args.tagsRemove !== undefined;
       if (adjusting && args.tags !== undefined) {
@@ -1583,7 +1601,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
     },
     ({ project, name, start, finish }) =>
       run(async () => {
-        const p = await loadProject(client, project);
+        const p = await load(project);
         allow(p, "add", "sprint");
         ordered(start, finish);
         const taken = () => new Error(`A sprint named "${shown(name)}" already exists in ${p.slug}: taiga_sprints_list shows it.`);
@@ -1618,7 +1636,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
     },
     ({ project, sprint, name, start, finish, closed }) =>
       run(async () => {
-        const p = await loadProject(client, project);
+        const p = await load(project);
         allow(p, "modify", "sprint");
         const id = sprintId(p, sprint);
         const fields = { name, estimated_start: start, estimated_finish: finish, closed };
@@ -1657,7 +1675,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
     },
     ({ project, slug, content, title }) =>
       run(async () => {
-        const p = await loadProject(client, project);
+        const p = await load(project);
         allow(p, "add", "wiki");
         const mayAddLink = can(p, "add_wiki_link");
         let page: any;
@@ -1714,7 +1732,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
     },
     ({ project, slug, content, version }) =>
       run(async () => {
-        const p = await loadProject(client, project);
+        const p = await load(project);
         allow(p, "modify", "wiki");
         const page = await wikiBySlug(client, p, slug);
         if (page.version !== version) {
@@ -1748,7 +1766,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
     },
     ({ project, ref, path, description }) =>
       run(async () => {
-        const p = await loadProject(client, project);
+        const p = await load(project);
         const { kind, id } = await resolve(client, p, ref);
         const real = await sendable(path);
         const form = new FormData();
@@ -1797,7 +1815,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
     },
     ({ project, ref, confirm }, ctx) =>
       show(async () => {
-        const p = await loadProject(client, project);
+        const p = await load(project);
         const { kind, id } = await resolve(client, p, ref);
         allow(p, "delete", kind);
         const item = await client.get(`/${KINDS[kind].path}/${id}`);
@@ -1837,7 +1855,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
     },
     ({ project, sprint, confirm }, ctx) =>
       show(async () => {
-        const p = await loadProject(client, project);
+        const p = await load(project);
         allow(p, "delete", "sprint");
         const id = sprintId(p, sprint);
         const m = await client.get(`/milestones/${id}`);
@@ -1882,7 +1900,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
     },
     ({ project, slug, confirm }, ctx) =>
       show(async () => {
-        const p = await loadProject(client, project);
+        const p = await load(project);
         allow(p, "delete", "wiki");
         const page = await wikiBySlug(client, p, slug);
         const links = await linksOf(client, p, page.slug);
@@ -1979,6 +1997,12 @@ async function main() {
     console.error("taiga-mcp: NODE_TLS_REJECT_UNAUTHORIZED=0 is set: certificates are not checked, so whoever intercepts the connection to Taiga can read the token.");
   }
   const on = (name: string) => ["1", "true"].includes(process.env[name] ?? "");
+  const list = (name: string, separator: string) => {
+    const items = (process.env[name] ?? "").split(separator).map((item) => item.trim()).filter(Boolean);
+    return items.length ? items : undefined;
+  };
+  writeProjects = list("TAIGA_WRITE_PROJECTS", ",");
+  uploadDirs = list("TAIGA_UPLOAD_DIRS", delimiter)?.map((dir) => absolute(dir));
   const write = on("TAIGA_WRITE");
   const remove = on("TAIGA_DELETE");
   if (remove && !write) {

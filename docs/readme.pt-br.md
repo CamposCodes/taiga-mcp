@@ -267,6 +267,8 @@ Só o nome do pacote é comprido: o comando que ele instala é `taiga-mcp`, e o 
 | `TAIGA_TOKEN` | sim | Token de sessão do Taiga 6, copiado do navegador |
 | `TAIGA_WRITE` | não | `1` ou `true` registra as 11 tools de escrita. Qualquer outro valor (`yes`, `on`, `TRUE`, `0`), ou a falta dela, deixa o servidor somente leitura |
 | `TAIGA_DELETE` | não | `1` ou `true` registra as 3 tools de exclusão. Precisa de `TAIGA_WRITE` também ligada: sem ela o servidor não inicia |
+| `TAIGA_WRITE_PROJECTS` | não | Slugs (ou ids) dos únicos projetos onde escrever e excluir é permitido, separados por vírgula. Uma escrita em outro projeto é recusada antes de qualquer mudança ser enviada |
+| `TAIGA_UPLOAD_DIRS` | não | As únicas pastas de onde `taiga_attachments_add` pode enviar arquivos, separadas por `;` no Windows e `:` nos outros sistemas. Links são seguidos antes da conferência |
 
 O servidor lê essas variáveis do próprio ambiente e de nenhum outro lugar. O arquivo
 [`.env.example`](../.env.example) lista todas elas.
