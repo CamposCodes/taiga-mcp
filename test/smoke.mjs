@@ -20,7 +20,7 @@ const project = {
   members: [{ id: 9, username: 'ana', full_name: 'Ana Rocha', full_name_display: 'Ana Rocha', role_name: 'Developer' }],
   milestones: [{ id: 3, name: 'Sprint 12', slug: 'sprint-12', closed: false }],
 }
-const locked = { ...project, id: 33, slug: 'locked-project', name: 'Locked', my_permissions: ['view_us', 'view_tasks', 'view_issues', 'add_task', 'comment_us', 'comment_task', 'modify_issue'], members: [{ id: 66, username: 'zeca', full_name_display: 'ana', role_name: 'Guest' }, ...project.members, { id: 10, username: 'bia', full_name: 'Bia Lima', role_name: 'Guest' }, { id: 67, username: 'bia2', full_name: 'Bia Lima', role_name: 'Guest' }], milestones: [] }
+const locked = { ...project, id: 33, slug: 'locked-project', name: 'Locked', my_permissions: ['view_us', 'view_tasks', 'view_issues', 'add_task', 'comment_us', 'comment_task', 'modify_issue'], members: [{ id: 66, username: 'zeca', full_name_display: 'ana', role_name: 'Guest' }, ...project.members, { id: 10, username: 'bia', full_name: 'Bia Lima', role_name: 'Guest' }, { id: 67, username: 'bia2', full_name: 'Bia Lima', role_name: 'Guest' }, { id: 68, username: 'me', full_name: 'Mesmo', role_name: 'Guest' }], milestones: [] }
 const bare = { id: 34, slug: 'bare-project', name: 'Bare', members: [] }
 const big = { ...project, id: 35, slug: 'big-project', name: 'Big Project', members: [], milestones: [] }
 const noLinks = { ...project, id: 36, slug: 'nolinks-project', name: 'No Links', members: [], milestones: [], my_permissions: ALL.filter((name) => name !== 'view_wiki_links') }
@@ -48,6 +48,8 @@ const bigHistory = Array.from({ length: 1001 }, (_, n) => ({ created_at: '2026-1
 const bigAttachments = Array.from({ length: 2500 }, (_, n) => ({ id: 20000 + n, name: `anexo-${n + 1}.txt`, size: 1, url: 'http://127.0.0.1/media/notas.txt', description: '', is_deprecated: false, created_date: '2026-10-01T12:00:00Z' }))
 let ignoreDisablePagination = false
 let sprintStories = 1
+let currentSprints = []
+const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
 let wikiDeleteFailure
 let twoLinksFailure = 'second link'
 
@@ -72,7 +74,7 @@ const routes = {
   'GET /projects': () => [project, locked],
   'GET /projects/32': () => project,
   'GET /projects/by_slug': (q) => (q.get('slug') === 'expired' ? answer(401, { _error_message: 'no' }) : q.get('slug') === 'web-page' ? answer(200, '<html><body>Taiga</body></html>', { 'Content-Type': 'text/html' }) : projects[q.get('slug')] ?? answer(404, { detail: 'No Project matches the given query.' })),
-  'GET /milestones': (q) => (q.get('project') === '34' ? answer(502, 'Bad Gateway') : q.get('project') === '33' ? [{ name: 'Sprint vazio', closed: true }] : [{ name: 'Sprint sem data', closed: true, total_points: 0, closed_points: 0, user_stories: [] }, { name: 'Sprint 11', estimated_start: '2026-09-25', estimated_finish: '2026-10-08', closed: true, total_points: 5, closed_points: 5, user_stories: [{ is_closed: true }] }, { name: 'Sprint 12', estimated_start: '2026-10-09', estimated_finish: '2026-10-16', closed: false, total_points: 8, closed_points: 3, user_stories: [{ is_closed: true }, { is_closed: false }] }]),
+  'GET /milestones': (q) => (q.get('project') === '34' ? answer(502, 'Bad Gateway') : q.get('project') === '33' ? [{ name: 'Sprint vazio', closed: true }] : [{ name: 'Sprint sem data', closed: true, total_points: 0, closed_points: 0, user_stories: [] }, { name: 'Sprint 11', estimated_start: '2026-09-25', estimated_finish: '2026-10-08', closed: true, total_points: 5, closed_points: 5, user_stories: [{ is_closed: true }] }, { name: 'Sprint 12', estimated_start: '2026-10-09', estimated_finish: '2026-10-16', closed: false, total_points: 8, closed_points: 3, user_stories: [{ is_closed: true }, { is_closed: false }] }, ...currentSprints]),
   'GET /userstories': (q) => (q.get('project') === '34' ? answer(200, sparse) : Array.from({ length: 77 }, () => us)),
   'GET /tasks': (q) => (q.get('project') === '35' ? bigTasks : q.get('project') === '34' ? [{ id: 402, ref: 22, subject: 'Sem história', status: 11 }] : oneMoreTask ? [task, { ...task, id: 202, ref: 18, subject: 'Outra tarefa' }] : [task]),
   'GET /issues': () => [issue],
@@ -393,14 +395,14 @@ await scenario('A project that leaves values out is still answered', async () =>
   assert.equal(loose.total, 2)
   assert.deepEqual(loose.items[1], { type: 'us', ref: 21, subject: 'Mais solta', status: null, closed: true, sprint: null, assignees: [], points: null, tags: [], dueDate: null, blocked: false, comments: null, createdAt: null, modifiedAt: null, finishedAt: null })
   assert.equal((await s.call('taiga_tasks_list', { project: 'bare-project' })).items[0].userStory, null)
-  assert.deepEqual(await s.call('taiga_sprints_list', { project: 'locked-project' }), { sprints: [{ name: 'Sprint vazio', closed: true, userStoriesOpen: 0, userStoriesClosed: 0 }] })
+  assert.deepEqual(await s.call('taiga_sprints_list', { project: 'locked-project' }), { sprints: [{ name: 'Sprint vazio', closed: true, userStoriesOpen: 0, userStoriesClosed: 0, current: false }] })
   const lockedDetail = await s.call('taiga_projects_get', { project: 'locked-project' })
   assert.deepEqual([lockedDetail.members[2], lockedDetail.sprints], [{ username: 'bia', fullName: 'Bia Lima', role: 'Guest' }, []])
   assert.deepEqual(await s.call('taiga_search', { project: 'locked-project', text: 'nada' }), { count: 0, items: [], wikiPages: [], totals: { userStories: 0, tasks: 0, issues: 0, wikiPages: 0 }, truncated: false })
   assert.deepEqual(loose.items[0], { type: 'us', ref: 20, subject: 'Solta', status: null, closed: false, sprint: null, assignees: ['user 77'], points: null, tags: ['x'], dueDate: null, blocked: true, comments: null, createdAt: null, modifiedAt: null, finishedAt: null })
 })
 await scenario('taiga_sprints_list counts the user stories and the points of each sprint, newest first', async () => {
-  assert.deepEqual(await s.call('taiga_sprints_list', { project: 'my-project', closed: false }), { sprints: [{ name: 'Sprint 12', start: '2026-10-09', finish: '2026-10-16', closed: false, userStoriesOpen: 1, userStoriesClosed: 1, pointsTotal: 8, pointsClosed: 3 }, { name: 'Sprint 11', start: '2026-09-25', finish: '2026-10-08', closed: true, userStoriesOpen: 0, userStoriesClosed: 1, pointsTotal: 5, pointsClosed: 5 }, { name: 'Sprint sem data', closed: true, userStoriesOpen: 0, userStoriesClosed: 0, pointsTotal: 0, pointsClosed: 0 }] })
+  assert.deepEqual(await s.call('taiga_sprints_list', { project: 'my-project', closed: false }), { sprints: [{ name: 'Sprint 12', start: '2026-10-09', finish: '2026-10-16', closed: false, userStoriesOpen: 1, userStoriesClosed: 1, pointsTotal: 8, pointsClosed: 3, current: false }, { name: 'Sprint 11', start: '2026-09-25', finish: '2026-10-08', closed: true, userStoriesOpen: 0, userStoriesClosed: 1, pointsTotal: 5, pointsClosed: 5, current: false }, { name: 'Sprint sem data', closed: true, userStoriesOpen: 0, userStoriesClosed: 0, pointsTotal: 0, pointsClosed: 0, current: false }] })
   assert.deepEqual(seen.at(-1).query, { project: '32', closed: 'false' })
 })
 await scenario('taiga_userstories_list turns names into the filters Taiga expects', async () => {
@@ -432,6 +434,25 @@ await scenario('A person is found by username before any full name, and a full n
   assert.match((await s.call('taiga_tasks_list', { project: 'locked-project', assignee: 'Bia Lima' })).error, /^"Bia Lima" is the full name of 2 members of this project: give the username of one \(bia, bia2\)\.$/)
   await s.call('taiga_tasks_list', { project: 'locked-project', assignee: 'bia2' })
   assert.equal(seen.at(-1).query.assigned_to, '67')
+})
+await scenario('"me" is the current user, unless a member of the project is called me', async () => {
+  await s.call('taiga_tasks_list', { project: 'my-project', assignee: 'me' })
+  assert.equal(seen.at(-1).query.assigned_to, '9')
+  await s.call('taiga_tasks_list', { project: 'locked-project', assignee: 'ME' })
+  assert.equal(seen.at(-1).query.assigned_to, '68')
+})
+await scenario('"current" is the one open sprint that includes today, and taiga_sprints_list marks it', async () => {
+  assert.match((await s.call('taiga_userstories_list', { project: 'my-project', sprint: 'current' })).error, /^No open sprint includes today, so "current" names no one sprint: give its name\. Open sprints: Sprint 12 \(2026-10-09 to 2026-10-16\)\.$/)
+  currentSprints = [{ id: 70, name: 'Agora', estimated_start: day(-3), estimated_finish: day(3), closed: false, total_points: 0, closed_points: 0, user_stories: [] }]
+  try {
+    await s.call('taiga_userstories_list', { project: 'my-project', sprint: 'current' })
+    assert.equal(seen.at(-1).query.milestone, '70')
+    assert.deepEqual((await s.call('taiga_sprints_list', { project: 'my-project' })).sprints.filter((m) => m.current).map((m) => m.name), ['Agora'])
+    currentSprints.push({ ...currentSprints[0], id: 71, name: 'Também', closed: false })
+    assert.match((await s.call('taiga_userstories_list', { project: 'my-project', sprint: 'current' })).error, /^2 open sprints include today, so "current" names no one sprint: give its name\. Open sprints: Sprint 12 .*, Agora .*, Também /)
+  } finally {
+    currentSprints = []
+  }
 })
 await scenario('taiga_issues_list filters by type, severity and priority', async () => {
   const issues = await s.call('taiga_issues_list', { project: 'my-project', issueType: 'bug', severity: 'Normal', priority: 'alta' })

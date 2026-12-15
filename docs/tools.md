@@ -238,7 +238,8 @@ Sprints of a project with dates, open and closed user stories and points. Newest
       "userStoriesOpen": 1,
       "userStoriesClosed": 1,
       "pointsTotal": 8,
-      "pointsClosed": 3
+      "pointsClosed": 3,
+      "current": false
     },
     {
       "name": "Sprint 11",
@@ -248,7 +249,8 @@ Sprints of a project with dates, open and closed user stories and points. Newest
       "userStoriesOpen": 0,
       "userStoriesClosed": 1,
       "pointsTotal": 5,
-      "pointsClosed": 5
+      "pointsClosed": 5,
+      "current": false
     },
     {
       "name": "Sprint sem data",
@@ -256,7 +258,8 @@ Sprints of a project with dates, open and closed user stories and points. Newest
       "userStoriesOpen": 0,
       "userStoriesClosed": 0,
       "pointsTotal": 0,
-      "pointsClosed": 0
+      "pointsClosed": 0,
+      "current": false
     }
   ]
 }
@@ -275,9 +278,9 @@ than page * size.
 | --- | --- | --- | --- |
 | `project` | string | yes | Project slug or id, as returned by taiga_projects_list (e.g. "my-project") |
 | `status` | string | no | Status name, e.g. "In progress" (see taiga_projects_get) |
-| `assignee` | string | no | Username or full name of a member, or "none" (unassigned) |
+| `assignee` | string | no | Username or full name of a member, "me" for the current user, or "none" (unassigned) |
 | `closed` | boolean | no | true: only in a closed status; false: only open |
-| `sprint` | string | no | Sprint name or id, or "backlog" for no sprint |
+| `sprint` | string | no | Sprint name or id, "current" for the open sprint that includes today, or "backlog" for no sprint |
 | `tag` | string | no | Only the items that carry this tag |
 | `text` | string | no | Words to find in subject and description |
 | `page` | integer, 1 or more | no | Page number, default 1 |
@@ -333,9 +336,9 @@ page * size.
 | --- | --- | --- | --- |
 | `project` | string | yes | Project slug or id, as returned by taiga_projects_list (e.g. "my-project") |
 | `status` | string | no | Status name, e.g. "In progress" (see taiga_projects_get) |
-| `assignee` | string | no | Username or full name of a member, or "none" (unassigned) |
+| `assignee` | string | no | Username or full name of a member, "me" for the current user, or "none" (unassigned) |
 | `closed` | boolean | no | true: only in a closed status; false: only open |
-| `sprint` | string | no | Sprint name or id, or "backlog" for no sprint |
+| `sprint` | string | no | Sprint name or id, "current" for the open sprint that includes today, or "backlog" for no sprint |
 | `tag` | string | no | Only the items that carry this tag |
 | `text` | string | no | Words to find in subject and description |
 | `page` | integer, 1 or more | no | Page number, default 1 |
@@ -391,9 +394,9 @@ total, so ask for the next page when total is larger than page * size.
 | --- | --- | --- | --- |
 | `project` | string | yes | Project slug or id, as returned by taiga_projects_list (e.g. "my-project") |
 | `status` | string | no | Status name, e.g. "In progress" (see taiga_projects_get) |
-| `assignee` | string | no | Username or full name of a member, or "none" (unassigned) |
+| `assignee` | string | no | Username or full name of a member, "me" for the current user, or "none" (unassigned) |
 | `closed` | boolean | no | true: only in a closed status; false: only open |
-| `sprint` | string | no | Sprint name or id, or "backlog" for no sprint |
+| `sprint` | string | no | Sprint name or id, "current" for the open sprint that includes today, or "backlog" for no sprint |
 | `tag` | string | no | Only the items that carry this tag |
 | `text` | string | no | Words to find in subject and description |
 | `page` | integer, 1 or more | no | Page number, default 1 |

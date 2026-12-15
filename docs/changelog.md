@@ -21,6 +21,9 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- Shortcuts of speech in the filters of the three lists: `assignee: "me"` is the current user (a member called
+  `me` still wins), and `sprint: "current"` is the one open sprint that includes today; with none or more than
+  one the error lists the open sprints. `taiga_sprints_list` marks that sprint with `current: true`.
 - The side menu of the wiki: `taiga_wiki_create` puts a link to the new page there (`title`, the slug when left
   out), `taiga_wiki_get` gives its name as `menu`, and `taiga_wiki_delete` removes the link with the page. A role
   without `add_wiki_link` still creates the page, with `menu: null` and a `warning` that says why. A deletion

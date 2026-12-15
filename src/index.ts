@@ -136,6 +136,16 @@ class TaigaClient {
     return { total: Number(response.headers.get("x-pagination-count") ?? items.length), items };
   }
 
+  private current: Promise<any> | undefined;
+
+  me(): Promise<any> {
+    this.current ??= this.get("/users/me").catch((error) => {
+      this.current = undefined;
+      throw error;
+    });
+    return this.current;
+  }
+
   async get(path: string, query: Record<string, unknown> = {}): Promise<any> {
     return this.body(await this.request("GET", path, query), `GET ${path}`);
   }
@@ -393,6 +403,32 @@ function sprintFilter(project: any, value: string): number | "null" {
   return found.id;
 }
 
+async function shortcuts(client: TaigaClient, p: any, args: any): Promise<any> {
+  const named = (value: string, list: any[], fields: string[]) => list.some((entry) => String(entry.id) === value.trim() || fields.some((field) => same(entry[field], value)));
+  const resolved = { ...args };
+  if (args.assignee !== undefined && same(args.assignee, "me") && !named(args.assignee, p.members ?? [], ["username", "full_name", "full_name_display"])) {
+    resolved.assignee = String((await client.me()).id);
+  }
+  if (args.sprint !== undefined && same(args.sprint, "current") && !named(args.sprint, p.milestones ?? [], ["name", "slug"])) {
+    const open: any[] = (await client.all("/milestones", { project: p.id, closed: false })).filter((m: any) => !m.closed);
+    const now = running(open);
+    if (now.length !== 1) {
+      const names = open.map((m) => `${shown(m.name)} (${m.estimated_start} to ${m.estimated_finish})`).join(", ") || "none";
+      throw new Error(
+        `${now.length ? `${now.length} open sprints include` : "No open sprint includes"} today, so "current" names no one sprint: give its name. Open sprints: ${names}.`,
+      );
+    }
+    if (!(p.milestones ?? []).some((m: any) => m.id === now[0].id)) {
+      p.milestones = [...(p.milestones ?? []), now[0]];
+    }
+    resolved.sprint = String(now[0].id);
+  }
+  return resolved;
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+const running = (sprints: any[]) => sprints.filter((m) => !m.closed && m.estimated_start <= today() && today() <= m.estimated_finish);
+
 const nameOf = (list: any[] | undefined, id: unknown) => (list ?? []).find((entry) => entry.id === id)?.name ?? null;
 const who = (project: any, id: unknown) => (id == null ? null : (project.members.find((m: any) => m.id === id)?.username ?? `user ${id}`));
 const missing = (error: unknown) => (error as { status?: number } | undefined)?.status === 404;
@@ -494,9 +530,9 @@ const issueRef = z.number().int().min(1).describe("Number of the issue (#12 is 1
 const listFilters = {
   project,
   status: z.string().optional().describe('Status name, e.g. "In progress" (see taiga_projects_get)'),
-  assignee: z.string().optional().describe('Username or full name of a member, or "none" (unassigned)'),
+  assignee: z.string().optional().describe('Username or full name of a member, "me" for the current user, or "none" (unassigned)'),
   closed: z.boolean().optional().describe("true: only in a closed status; false: only open"),
-  sprint: z.string().optional().describe('Sprint name or id, or "backlog" for no sprint'),
+  sprint: z.string().optional().describe('Sprint name or id, "current" for the open sprint that includes today, or "backlog" for no sprint'),
   tag: z.string().optional().describe("Only the items that carry this tag"),
   text: z.string().optional().describe("Words to find in subject and description"),
   page: z.number().int().min(1).optional().describe("Page number, default 1"),
@@ -552,7 +588,7 @@ function commonQuery(p: any, kind: Kind, args: any) {
 
 async function list(client: TaigaClient, kind: Kind, args: any, extra: (p: any) => Promise<Record<string, unknown>> | Record<string, unknown> = () => ({})) {
   const p = await loadProject(client, args.project);
-  const query = { ...commonQuery(p, kind, args), ...(await extra(p)) };
+  const query = { ...commonQuery(p, kind, await shortcuts(client, p, args)), ...(await extra(p)) };
   let result: { total: number; items: any[] };
   try {
     result = await client.page(`/${KINDS[kind].path}`, query);
@@ -595,7 +631,8 @@ async function tasksOf(client: TaigaClient, p: any, id: number) {
   });
 }
 
-async function fieldsOf(client: TaigaClient, p: any, kind: Kind, args: any) {
+async function fieldsOf(client: TaigaClient, p: any, kind: Kind, given: any) {
+  const args = await shortcuts(client, p, given);
   const sprint = args.sprint ? sprintFilter(p, args.sprint) : undefined;
   if (kind === "task" && sprint === "null") {
     throw new Error("A task cannot go to the backlog: give it a sprint or a user story.");
@@ -876,6 +913,7 @@ function registerTools(server: McpServer, client: TaigaClient) {
             userStoriesClosed: z.number(),
             pointsTotal: count,
             pointsClosed: count,
+            current: z.boolean().describe("true for an open sprint that includes today"),
           }),
         ),
       }),
@@ -898,6 +936,7 @@ function registerTools(server: McpServer, client: TaigaClient) {
               userStoriesClosed: stories.filter((us) => us.is_closed).length,
               pointsTotal: m.total_points,
               pointsClosed: m.closed_points,
+              current: running([m]).length === 1,
             };
           }),
         };
