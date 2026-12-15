@@ -43,6 +43,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- A configuration that stops the server sets the exit code and lets the process end by itself, where
+  `process.exit(1)` could print `Assertion failed` on Windows; the code is still 1 (Node 24 and 26).
 - A request to Taiga has 30 seconds, where it had 120, below the time a client gives a tool; the file of an
   attachment has 60. A call the client cancels (`notifications/cancelled`) stops its request to Taiga at once.
 - Errors that say what to do next: an unknown project names the value and `taiga_projects_list`; a creation that

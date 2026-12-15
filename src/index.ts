@@ -1839,5 +1839,5 @@ async function main() {
 
 main().catch((error) => {
   console.error("taiga-mcp:", error instanceof Error ? error.message : error);
-  process.exit(1);
+  process.exitCode = 1;
 });
