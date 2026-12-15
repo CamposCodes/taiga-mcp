@@ -1322,12 +1322,15 @@ The first call, without `confirm`:
   "deleted": false,
   "sprint": { "id": 3, "name": "Sprint 12", "slug": "sprint-12", "start": "2026-10-09", "finish": "2026-10-16", "closed": false, "url": "https://taiga.example.com/project/my-project/taskboard/sprint-12" },
   "userStoriesInIt": ["#12 História"],
+  "tasksInIt": ["#19 Solta na sprint"],
+  "issuesInIt": ["#20 Erro na sprint"],
   "confirm": "0d9c6f3a-52b7-4e1c-9a4f-7b1e2c8d5a60",
   "next": "Nothing was deleted. Show this to the user and ask whether it is really to be deleted. Only after a yes, call again with this code in confirm."
 }
 ```
 
-The second call, with the code, sends `DELETE /milestones/3` and answers `{ "deleted": true, "sprint": { ... }, "userStoriesInIt": [...] }`.
+The second call, with the code, sends `DELETE /milestones/3` and answers `{ "deleted": true, "sprint": { ... }, "userStoriesInIt": [...], "tasksInIt": [...], "issuesInIt": [...] }`. `tasksInIt` has the tasks with no user
+story and `issuesInIt` the issues of the sprint: they leave it and stay in the project.
 The code is random, good once, for ten minutes and only for that sprint as it was shown (a user story that
 entered or left it since makes a new first call necessary); the question put to the user through a client that
 can ask names the number of user stories that go back to the backlog.

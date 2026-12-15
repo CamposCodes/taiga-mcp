@@ -21,6 +21,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- The first call of `taiga_sprints_delete` also shows the tasks with no user story (`tasksInIt`) and the
+  issues (`issuesInIt`) of the sprint, and the question put to the user names how many leave it.
 - `tagsAdd` and `tagsRemove` in the three edits: the server reads the tags the item has, changes them and sends
   them with the version it read, so the model gives no `version`. With `tags` they are refused.
 - Shortcuts of speech in the filters of the three lists: `assignee: "me"` is the current user (a member called

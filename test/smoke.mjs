@@ -49,6 +49,7 @@ const bigAttachments = Array.from({ length: 2500 }, (_, n) => ({ id: 20000 + n, 
 let ignoreDisablePagination = false
 let sprintStories = 1
 let currentSprints = []
+let sprintLoose = false
 const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
 let wikiDeleteFailure
 let twoLinksFailure = 'second link'
@@ -76,8 +77,8 @@ const routes = {
   'GET /projects/by_slug': (q) => (q.get('slug') === 'expired' ? answer(401, { _error_message: 'no' }) : q.get('slug') === 'web-page' ? answer(200, '<html><body>Taiga</body></html>', { 'Content-Type': 'text/html' }) : projects[q.get('slug')] ?? answer(404, { detail: 'No Project matches the given query.' })),
   'GET /milestones': (q) => (q.get('project') === '34' ? answer(502, 'Bad Gateway') : q.get('project') === '33' ? [{ name: 'Sprint vazio', closed: true }] : [{ name: 'Sprint sem data', closed: true, total_points: 0, closed_points: 0, user_stories: [] }, { name: 'Sprint 11', estimated_start: '2026-09-25', estimated_finish: '2026-10-08', closed: true, total_points: 5, closed_points: 5, user_stories: [{ is_closed: true }] }, { name: 'Sprint 12', estimated_start: '2026-10-09', estimated_finish: '2026-10-16', closed: false, total_points: 8, closed_points: 3, user_stories: [{ is_closed: true }, { is_closed: false }] }, ...currentSprints]),
   'GET /userstories': (q) => (q.get('project') === '34' ? answer(200, sparse) : Array.from({ length: 77 }, () => us)),
-  'GET /tasks': (q) => (q.get('project') === '35' ? bigTasks : q.get('project') === '34' ? [{ id: 402, ref: 22, subject: 'Sem história', status: 11 }] : oneMoreTask ? [task, { ...task, id: 202, ref: 18, subject: 'Outra tarefa' }] : [task]),
-  'GET /issues': () => [issue],
+  'GET /tasks': (q) => (q.get('milestone') ? (sprintLoose ? [task, { ...task, id: 203, ref: 19, subject: 'Solta na sprint', user_story: null, user_story_extra_info: null }] : [task]) : q.get('project') === '35' ? bigTasks : q.get('project') === '34' ? [{ id: 402, ref: 22, subject: 'Sem história', status: 11 }] : oneMoreTask ? [task, { ...task, id: 202, ref: 18, subject: 'Outra tarefa' }] : [task]),
+  'GET /issues': (q) => (q.get('milestone') ? (sprintLoose ? [{ ...issue, id: 302, ref: 20, subject: 'Erro na sprint', milestone: 3 }] : []) : [issue]),
   'GET /resolver': (q) => (q.get('project') === 'big-project' ? { project: 35, us: 1000 } : { project: 32, ...refs[q.get('ref')] }),
   'GET /userstories/1000': () => ({ ...us, id: 1000, ref: 500, subject: 'História grande', version: 3, description: '', owner_extra_info: { username: 'ana' } }),
   'GET /history/userstory/1000': () => bigHistory,
@@ -1250,6 +1251,31 @@ await scenario('A client that can ask its user is made to ask, and nothing is de
     e.answers.push({ action: 'cancel' })
     assert.equal((await e.call('taiga_sprints_delete', { project: 'my-project', sprint: 'Sprint 12', confirm: sprint.confirm })).deleted, false)
     assert.equal(e.asked.at(-1).message, `Delete the sprint "Sprint 12" of my-project${tail}? Taiga keeps no trash: this cannot be undone.`)
+  }
+  sprintStories = 1
+  await e.stop()
+})
+await scenario('The first call of taiga_sprints_delete also shows the tasks with no user story and the issues of the sprint, and the question names them', async () => {
+  const e = start('good', { TAIGA_WRITE: '1', TAIGA_DELETE: '1' }, { elicitation: {} })
+  await e.open()
+  sprintLoose = true
+  try {
+    for (const [stories, tail] of [[1, ', whose 1 user story goes back to the backlog and whose 1 task and 1 issue leave it'], [0, ', whose 1 task and 1 issue leave it']]) {
+      sprintStories = stories
+      const sprint = await e.call('taiga_sprints_delete', { project: 'my-project', sprint: 'Sprint 12' })
+      assert.deepEqual([sprint.userStoriesInIt.length, sprint.tasksInIt, sprint.issuesInIt], [stories, ['#19 Solta na sprint'], ['#20 Erro na sprint']])
+      e.answers.push({ action: 'cancel' })
+      assert.equal((await e.call('taiga_sprints_delete', { project: 'my-project', sprint: 'Sprint 12', confirm: sprint.confirm })).deleted, false)
+      assert.equal(e.asked.at(-1).message, `Delete the sprint "Sprint 12" of my-project${tail}? Taiga keeps no trash: this cannot be undone.`)
+    }
+    sprintStories = 1
+    const shown = await e.call('taiga_sprints_delete', { project: 'my-project', sprint: 'Sprint 12' })
+    sprintLoose = false
+    const before = seen.length
+    assert.equal((await e.call('taiga_sprints_delete', { project: 'my-project', sprint: 'Sprint 12', confirm: shown.confirm })).deleted, false)
+    assert.deepEqual(sent(before), [])
+  } finally {
+    sprintLoose = false
   }
   sprintStories = 1
   await e.stop()

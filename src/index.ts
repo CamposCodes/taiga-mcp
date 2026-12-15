@@ -1759,6 +1759,8 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
         deleted: z.boolean(),
         sprint: sprintShape,
         userStoriesInIt: z.array(z.string()).describe("The user stories that go back to the backlog"),
+        tasksInIt: z.array(z.string()).describe("The tasks with no user story that leave the sprint"),
+        issuesInIt: z.array(z.string()).describe("The issues that leave the sprint"),
         confirm: z.string().optional().describe("The code that deletes this sprint, to be sent only after the user said yes"),
         next: z.string().optional().describe("What to do before calling again"),
       }),
@@ -1772,11 +1774,18 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
         const id = sprintId(p, sprint);
         const m = await client.get(`/milestones/${id}`);
         const stories: any[] = m.user_stories;
+        const tasks: any[] = (await client.all("/tasks", { project: p.id, milestone: id })).filter((task: any) => task.user_story == null);
+        const issues: any[] = await client.all("/issues", { project: p.id, milestone: id });
+        const named = (list: any[]) => list.map((entry) => `#${entry.ref} ${entry.subject}`);
+        const counted = (list: any[], one: string, many: string) => `${list.length} ${list.length === 1 ? one : many}`;
+        const leaving = [...(tasks.length ? [counted(tasks, "task", "tasks")] : []), ...(issues.length ? [counted(issues, "issue", "issues")] : [])];
         return deletion(server, ctx, confirm, {
-          state: `${p.id}/sprint/${id}/${m.modified_date}/${stories.map((us) => us.ref).join(",")}`,
-          shown: { sprint: sprintOf(client, p, m), userStoriesInIt: stories.map((us) => `#${us.ref} ${us.subject}`) },
+          state: `${p.id}/sprint/${id}/${m.modified_date}/${[stories, tasks, issues].map((list) => list.map((entry) => entry.ref).join(",")).join("/")}`,
+          shown: { sprint: sprintOf(client, p, m), userStoriesInIt: named(stories), tasksInIt: named(tasks), issuesInIt: named(issues) },
           what: `sprint "${clip(oneLine(m.name), 200)}" of ${p.slug}`,
-          withIt: stories.length ? `, whose ${stories.length} user ${stories.length === 1 ? "story goes" : "stories go"} back to the backlog` : "",
+          withIt:
+            (stories.length ? `, whose ${stories.length} user ${stories.length === 1 ? "story goes" : "stories go"} back to the backlog` : "") +
+            (leaving.length ? `${stories.length ? " and whose" : ", whose"} ${leaving.join(" and ")} leave it` : ""),
           log: `sprint ${id} in ${p.slug}`,
           erase: () => client.send("DELETE", `/milestones/${id}`),
         });

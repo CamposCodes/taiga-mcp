@@ -161,15 +161,16 @@ Node 20 or newer. `npm run coverage` runs the scenarios itself, so in a hurry it
 | S107 | A Taiga that ignores x-disable-pagination is read page by page, with 1,000 to a page, and the list still comes whole | Deleting |
 | S108 | A role that may not delete is told so on the first call, with what it may do instead | Deleting |
 | S109 | A client that can ask its user is made to ask, and nothing is deleted without the yes given there | Deleting |
-| S110 | On the 2026-07-28 revision the question goes out in the answer and the yes comes in with the call made again | Deleting |
-| S111 | A line break in a subject or a name reaches neither the question put to the user nor a line of the trail | Deleting |
-| S112 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
-| S113 | Every answer that is data said the same as text and as structured content | Limits and documents |
-| S114 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
-| S115 | manifest.json of the Claude Desktop extension names this version, the five variables, the privacy policy and the read tools | Limits and documents |
-| S116 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
-| S117 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
-| S118 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
+| S110 | The first call of taiga_sprints_delete also shows the tasks with no user story and the issues of the sprint, and the question names them | Deleting |
+| S111 | On the 2026-07-28 revision the question goes out in the answer and the yes comes in with the call made again | Deleting |
+| S112 | A line break in a subject or a name reaches neither the question put to the user nor a line of the trail | Deleting |
+| S113 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
+| S114 | Every answer that is data said the same as text and as structured content | Limits and documents |
+| S115 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
+| S116 | manifest.json of the Claude Desktop extension names this version, the five variables, the privacy policy and the read tools | Limits and documents |
+| S117 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
+| S118 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
+| S119 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
 
 What the scenarios use, in the simulated Taiga:
 
