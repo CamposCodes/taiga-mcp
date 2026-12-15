@@ -21,6 +21,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- A warning on stderr and in `taiga_me` (`warnings`) when `TAIGA_WRITE` or `TAIGA_DELETE` has a value that is not
+  understood (`yes`, `TRUE`), which leaves it off, or when Node is older than 20.
 - `TAIGA_WRITE_PROJECTS` and `TAIGA_UPLOAD_DIRS`, optional: writing and deleting only in the projects listed,
   refused before any change is sent, and attachments only from files inside the folders listed, after following
   links. Without them nothing changes. In `.env.example`, `server.json`, `manifest.json` and `docs/security.md`.
@@ -69,6 +71,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- The folder of saved attachments is deleted when the server stops, where the files piled up; and a wiki slug is
+  found whatever its upper and lower case.
 - `taiga_userstories_list` finds a user story by any of its assignees (`assigned_users`), where `assignee` found
   only the main one; `none` still finds the stories with nobody.
 - The input schemas say `minimum: 1` for numbers, with no `exclusiveMinimum` and no `maximum: 9007199254740991`,

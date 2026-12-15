@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, posix } from 'node:path'
@@ -313,6 +313,14 @@ await scenario('A Taiga that takes 15 seconds to answer does not hold up the sta
 await scenario('TAIGA_DELETE=1 without TAIGA_WRITE=1 stops the server at start', async () => {
   assert.equal(await refused({ TAIGA_DELETE: '1' }, /TAIGA_DELETE=1 needs TAIGA_WRITE=1/), 0)
 })
+await scenario('A value of TAIGA_WRITE or TAIGA_DELETE that is not understood is warned about on stderr and in taiga_me', async () => {
+  const odd = start('good', { TAIGA_WRITE: 'yes', TAIGA_DELETE: 'TRUE' })
+  const { tools } = await odd.open()
+  assert.equal(tools.length, 12)
+  assert.match(odd.stderr(), /^taiga-mcp: TAIGA_WRITE=yes is not 1 or true, so it is off: write 1 to turn it on\.$/m)
+  assert.deepEqual((await odd.call('taiga_me')).warnings, ['TAIGA_WRITE=yes is not 1 or true, so it is off: write 1 to turn it on.', 'TAIGA_DELETE=TRUE is not 1 or true, so it is off: write 1 to turn it on.'])
+  await odd.stop()
+})
 await scenario('A warning is written at start when TLS checks are off', async () => {
   const unsafe = start('good', { NODE_TLS_REJECT_UNAUTHORIZED: '0' })
   await unsafe.open()
@@ -583,6 +591,11 @@ await scenario('taiga_wiki_list and taiga_wiki_get read the wiki pages of a proj
   assert.deepEqual(await s.call('taiga_wiki_list', { project: 'locked-project' }), { pages: [{ slug: 'solta', modifiedAt: '2026-10-03T12:00:00Z', modifiedBy: null, characters: 0 }] })
   assert.deepEqual(await s.call('taiga_wiki_list', { project: 'bare-project' }), { pages: [] })
 })
+await scenario('A wiki slug is found whatever its upper and lower case', async () => {
+  const page = await s.call('taiga_wiki_get', { project: 'my-project', slug: 'HOME' })
+  assert.deepEqual([page.slug, page.menu], ['home', 'Início'])
+  assert.equal((await s.call('taiga_wiki_get', { project: 'my-project', slug: 'Guia' })).slug, 'guia')
+})
 await scenario('taiga_wiki_list lists a wiki of 31 pages, one more than Taiga gives by default', async () => {
   const listed = await s.call('taiga_wiki_list', { project: 'big-project' })
   assert.deepEqual(listed.pages.map((page) => page.slug), Array.from({ length: 31 }, (_, n) => `pagina-${n + 1}`))
@@ -618,6 +631,14 @@ await scenario('The folder of saved files is new, only of this user, one for the
   assert.deepEqual(readFileSync(again.savedTo), media['/media/laudo.pdf'])
   rmSync(dirname(again.savedTo), { recursive: true })
 })
+await scenario('The folder of saved files is deleted when the server stops', async () => {
+  const keeper = start('good')
+  await keeper.open()
+  const pdf = await keeper.call('taiga_attachments_get', { project: 'my-project', ref: 13, attachment: '504' })
+  assert.ok(existsSync(pdf.savedTo))
+  await keeper.stop()
+  assert.ok(!existsSync(dirname(pdf.savedTo)))
+})
 await scenario('A name longer than a file system takes is shortened, and control characters are kept out of the names shown', async () => {
   const long = await s.call('taiga_attachments_get', { project: 'my-project', ref: 14, attachment: '608' })
   assert.ok(basename(long.savedTo).length <= 150 && long.savedTo.endsWith('a.pdf'), long.savedTo)
@@ -636,7 +657,7 @@ await scenario('An attachment that cannot be opened says why', async () => {
 })
 await scenario('The token goes to the API and nowhere else', async () => {
   const files = seen.slice(mediaFrom).filter((r) => r.path.startsWith('/media/'))
-  assert.equal(files.length, 10)
+  assert.equal(files.length, 11)
   assert.ok(files.every((r) => r.auth === undefined))
   assert.ok(seen.filter((r) => r.path.startsWith('/api/')).every((r) => ['Bearer good', 'Bearer plain', 'Bearer bad', 'Bearer slow', `Bearer ${jwt}`].includes(r.auth)))
   assert.ok(!s.wrote().includes('good'))

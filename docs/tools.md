@@ -127,6 +127,9 @@ No parameters.
 }
 ```
 
+`tokenExpiresAt` comes when the token says when it expires, and `warnings` when the configuration has a problem to
+tell the user, such as `TAIGA_WRITE=yes`, which leaves writing off.
+
 ### `taiga_projects_list`
 
 Projects the current user is a member of.

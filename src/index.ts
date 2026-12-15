@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { mkdtemp, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, join, resolve as absolute, sep } from "node:path";
@@ -773,6 +773,10 @@ async function wikiBySlug(client: TaigaClient, p: any, slug: string): Promise<an
     return await client.get("/wiki/by_slug", { project: p.id, slug });
   } catch (error) {
     if (missing(error)) {
+      const other = (await client.all("/wiki", { project: p.id })).find((page: any) => same(page.slug, slug));
+      if (other) {
+        return other;
+      }
       throw new Error(`Unknown wiki page "${slug}" in ${p.slug}: taiga_wiki_list gives the slugs.`);
     }
     throw error;
@@ -789,6 +793,7 @@ async function linksOf(client: TaigaClient, p: any, slug: string): Promise<any[]
 
 let folder: string | undefined;
 let writeProjects: string[] | undefined;
+const warnings: string[] = [];
 let uploadDirs: string[] | undefined;
 
 async function savingFolder(): Promise<string> {
@@ -848,6 +853,7 @@ function registerTools(server: McpServer, client: TaigaClient) {
         username: z.string(),
         fullName: text,
         email: text,
+        warnings: z.array(z.string()).optional().describe("Problems of the configuration of this server, to tell the user"),
         tokenExpiresAt: z.string().optional().describe("When the token stops working, read from the token itself; left out when the token does not say"),
       }),
       annotations: READ,
@@ -861,6 +867,7 @@ function registerTools(server: McpServer, client: TaigaClient) {
           fullName: me.full_name_display ?? me.full_name,
           email: me.email,
           ...(client.expiresAt ? { tokenExpiresAt: client.expiresAt } : {}),
+          ...(warnings.length ? { warnings } : {}),
         };
       }),
   );
@@ -1745,7 +1752,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
           );
         }
         const edited = await client.send("PATCH", `/wiki/${page.id}`, { content, version });
-        return wikiPage(client, p, edited, await linksOf(client, p, slug));
+        return wikiPage(client, p, edited, await linksOf(client, p, page.slug));
       }),
   );
 
@@ -2006,6 +2013,23 @@ async function main() {
   };
   writeProjects = list("TAIGA_WRITE_PROJECTS", ",");
   uploadDirs = list("TAIGA_UPLOAD_DIRS", delimiter)?.map((dir) => absolute(dir));
+  for (const name of ["TAIGA_WRITE", "TAIGA_DELETE"]) {
+    const value = process.env[name];
+    if (value && !["1", "true", "0", "false"].includes(value)) {
+      warnings.push(`${name}=${oneLine(value).slice(0, 20)} is not 1 or true, so it is off: write 1 to turn it on.`);
+    }
+  }
+  if (Number(process.versions.node.split(".")[0]) < 20) {
+    warnings.push(`Node ${process.versions.node} is older than 20, which this server needs: some tools may fail.`);
+  }
+  for (const warning of warnings) {
+    console.error(`taiga-mcp: ${warning}`);
+  }
+  process.on("exit", () => {
+    if (folder) {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
   const write = on("TAIGA_WRITE");
   const remove = on("TAIGA_DELETE");
   if (remove && !write) {
