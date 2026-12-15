@@ -63,8 +63,8 @@ The 14 read tools are always registered. The 13 write tools are registered only 
 | `taiga_tasks_update` | `false` | `true` | `false` | Replaces fields of a task: a description or the tags are overwritten |
 | `taiga_issues_create` | `false` | `false` | `false` | Adds an issue |
 | `taiga_issues_update` | `false` | `true` | `false` | Replaces fields of an issue: a description or the tags are overwritten |
-| `taiga_epics_create` | `false` | `false` | `false` | Adds an epic |
-| `taiga_epics_update` | `false` | `true` | `false` | Replaces fields of an epic: a description or the tags are overwritten |
+| `taiga_epics_create` | `false` | `false` | `false` | Adds an epic, and puts user stories in it |
+| `taiga_epics_update` | `false` | `true` | `false` | Replaces fields of an epic: a description or the tags are overwritten; takes user stories out of it |
 | `taiga_sprints_create` | `false` | `false` | `false` | Adds a sprint |
 | `taiga_sprints_update` | `false` | `true` | `false` | Changes the name, the days or the closed state of a sprint; the old name and days are overwritten |
 | `taiga_wiki_create` | `false` | `false` | `false` | Adds a wiki page |
@@ -795,7 +795,7 @@ error says what that role may do in its place:
 | Change an item (`modify_us`, `modify_task`, `modify_issue`) | Leave a comment on it saying what should change (`comment_us`, `comment_task`, `comment_issue`) |
 | Delete an item (`delete_us`, `delete_task`, `delete_issue`) | Close it instead, by moving it to a closed status (`modify_`). Leave a comment on it asking for the deletion (`comment_`) |
 | Create an epic (`add_epic`) | Nothing: only asking an admin is offered |
-| Change an epic (`modify_epic`) | Leave a comment on it saying what should change (`comment_epic`) |
+| Change an epic, or put user stories in it or take them out (`modify_epic`) | Leave a comment on it saying what should change (`comment_epic`) |
 | Create, change or delete a sprint (`add_milestone`, `modify_milestone`, `delete_milestone`) | Nothing: only asking an admin is offered |
 | Create, change or delete a wiki page (`add_wiki_page`, `modify_wiki_page`, `delete_wiki_page`) | Nothing: only asking an admin is offered |
 
@@ -1119,8 +1119,8 @@ Errors:
 
 ### `taiga_epics_create`
 
-Creates an epic, which groups user stories. Without a status it gets the default one of the project. The answer has
-the number of the new epic and its address.
+Creates an epic, which groups user stories, and puts the user stories given in it. Without a status it gets the
+default one of the project. The answer has the number of the new epic, its address and its user stories.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1131,9 +1131,10 @@ the number of the new epic and its address.
 | `assignee` | string | no | Username or full name of a member, or "none" for nobody |
 | `tags` | array of string | no | Tags of the epic. On an edit this list replaces the current one |
 | `color` | string, `#RRGGBB` | no | Color of the epic, #RRGGBB (e.g. "#A5694F") |
+| `userStories` | array of integer, 1 to 50 items | no | Numbers of user stories of this project to put in the epic |
 
 ```json
-{ "project": "my-project", "subject": "Cadastro", "status": "nova", "assignee": "ana", "color": "#A5694F" }
+{ "project": "my-project", "subject": "Cadastro", "status": "nova", "assignee": "ana", "color": "#A5694F", "userStories": [12, 19] }
 ```
 
 For this call the server sends `POST /epics` with the fields given, as ids:
@@ -1142,18 +1143,24 @@ For this call the server sends `POST /epics` with the fields given, as ids:
 { "project": 32, "subject": "Cadastro", "status": 51, "assigned_to": 9, "color": "#A5694F" }
 ```
 
-The answer has the shape of `taiga_epics_list` lines, plus `version`, `url`
-(`https://taiga.example.com/project/my-project/epic/32`) and `userStoryList`, as in `taiga_epics_get`. Taiga picks
-a color when none is given.
+and then, for each user story, `POST /epics/902/related_userstories` with `{ "epic": 902, "user_story": 100 }`.
+A number given twice is sent once. The answer has the shape of `taiga_epics_list` lines, plus `version`, `url`
+(`https://taiga.example.com/project/my-project/epic/32`) and `userStoryList`, as in `taiga_epics_get`.
+
+Taiga picks a color when none is given. Every user story number is checked before the epic is created, so a wrong
+number creates nothing.
 
 Errors:
 
+- `#13 is not a user story: it is a task.`
 - `You do not have permission to create an epic in <project>: your role lacks the Taiga permission add_epic. Nothing was done. What your role allows here instead: (1) ask a project admin to do it, or to give your role this permission. <request to the model>`
+- `The epic #32 was created (<url>), but not all its user stories went in. Putting user story #24 in the epic failed: <what Taiga said>. Done before it: added #12. Tell the user; taiga_epics_get shows what the epic has now.`
 
 ### `taiga_epics_update`
 
 Changes an epic: only the fields given. A description or the tags are replaced whole, and need the version
-taiga_epics_get gave. A comment can go alone or with the changes.
+taiga_epics_get gave. addUserStories and removeUserStories put user stories in the epic or take them out, without
+touching the stories themselves. A comment can go alone or with the changes.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1168,9 +1175,11 @@ taiga_epics_get gave. A comment can go alone or with the changes.
 | `blocked` | string | no | Why the epic is blocked, which blocks it; "none" unblocks it |
 | `comment` | string | no | Comment to leave on the epic, Markdown |
 | `version` | integer, 1 or more | no | Version of the epic as taiga_epics_get gave it. Required with description or tags, which replace what is there |
+| `addUserStories` | array of integer, 1 to 50 items | no | Numbers of user stories of this project to put in the epic |
+| `removeUserStories` | array of integer, 1 to 50 items | no | Numbers of user stories to take out of the epic |
 
 ```json
-{ "project": "my-project", "ref": 30, "status": "Feita", "blocked": "none" }
+{ "project": "my-project", "ref": 30, "status": "Feita", "blocked": "none", "addUserStories": [19] }
 ```
 
 For this call the server sends `PATCH /epics/900` with the fields given and the version it read:
@@ -1179,15 +1188,22 @@ For this call the server sends `PATCH /epics/900` with the fields given and the 
 { "version": 3, "status": 52, "is_blocked": false, "blocked_note": "" }
 ```
 
-The answer has the shape of the answer of `taiga_epics_create`. Before anything is sent the server reads the epic,
-so an edit with an old version changes nothing.
+and then `POST /epics/900/related_userstories` with `{ "epic": 900, "user_story": 102 }`. A user story taken out
+goes with `DELETE /epics/900/related_userstories/<id of the story>`; the story itself is not changed. A story
+already in the epic is not sent again. The answer has the shape of the answer of `taiga_epics_create`.
+
+Before anything is sent the server reads the epic and the user stories in it, so an edit with an old version, or
+that takes out a story that is not in the epic, changes nothing.
 
 Errors:
 
-- `Nothing to change: give at least one field.`
+- `Nothing to change: give at least one field, or user stories to add or remove.`
 - `A description or the tags replace what epic #30 has now: read it with taiga_epics_get and give its version, so that a change somebody made in the meantime is not lost.`
 - `Epic #30 changed since you read it (you sent version 2). Read it again with taiga_epics_get, look at what changed and send the edit with the version it gives.`
+- `#19 cannot be added to the epic and taken out of it in one call.`
+- `#24 is not in epic #30: nothing was changed.`
 - `You do not have permission to change an epic in <project>: your role lacks the Taiga permission modify_epic. Nothing was done. What your role allows here instead: (1) leave a comment on it saying what should change (taiga_epics_update with only comment); (2) ask a project admin to do it, or to give your role this permission. <request to the model>`
+- `The fields of epic #30 were changed, but not all its user stories. Putting user story #24 in the epic failed: <what Taiga said>. No user story was changed in it. Tell the user; taiga_epics_get shows what the epic has now.`
 
 ### `taiga_sprints_create`
 

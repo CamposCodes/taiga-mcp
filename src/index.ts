@@ -23,7 +23,7 @@ Statuses, sprints, people and issue values are given by name. Start with taiga_p
 to learn the valid names. To understand an item in full, call taiga_items_get with its comments and open each
 attachment it lists with taiga_attachments_get. The wiki pages of a project are listed by taiga_wiki_list and read by taiga_wiki_get, by slug; the epics by taiga_epics_list and taiga_epics_get. ${
   write
-    ? `User stories, tasks and issues can be created and edited (moving one is giving it a new status or sprint), files attached to them, sprints created and edited (taiga_sprints_create, taiga_sprints_update; a user story goes into a sprint with taiga_userstories_update), epics created and edited (taiga_epics_create, taiga_epics_update), and wiki pages created and edited (taiga_wiki_create, taiga_wiki_update). ${remove ? "" : "Nothing can be deleted."}`
+    ? `User stories, tasks and issues can be created and edited (moving one is giving it a new status or sprint), files attached to them, sprints created and edited (taiga_sprints_create, taiga_sprints_update; a user story goes into a sprint with taiga_userstories_update), epics created and edited, with the user stories in them (taiga_epics_create, taiga_epics_update), and wiki pages created and edited (taiga_wiki_create, taiga_wiki_update). ${remove ? "" : "Nothing can be deleted."}`
     : ""
 } Names and texts are in whatever language the team writes in.`;
 
@@ -1424,6 +1424,8 @@ const epicChanges = {
     .optional()
     .describe('Color of the epic, #RRGGBB (e.g. "#A5694F")'),
 };
+const storyRefs = (what: string) => z.array(z.number().int().min(1)).min(1).max(50).optional().describe(what);
+
 function epicFields(p: any, args: any) {
   const assignee = args.assignee ? memberFilter(p, args.assignee) : undefined;
   const blocked = args.blocked === undefined ? {} : same(args.blocked, "none") ? { is_blocked: false, blocked_note: "" } : { is_blocked: true, blocked_note: args.blocked };
@@ -1437,6 +1439,37 @@ function epicFields(p: any, args: any) {
     ...blocked,
     comment: args.comment,
   };
+}
+
+async function storyIds(client: TaigaClient, p: any, refs: number[] = []): Promise<{ ref: number; id: number }[]> {
+  const unique = [...new Set(refs)];
+  const ids: { ref: number; id: number }[] = [];
+  for (const ref of unique) {
+    ids.push({ ref, id: await idOf(client, p, ref, "us") });
+  }
+  return ids;
+}
+
+async function relate(client: TaigaClient, epicId: number, add: { ref: number; id: number }[], remove: { ref: number; id: number }[], before: string) {
+  const done: string[] = [];
+  const step = async (what: string, ref: number, send: () => Promise<unknown>) => {
+    try {
+      await send();
+      done.push(`${what} #${ref}`);
+    } catch (error) {
+      throw new Error(
+        `${before}${what === "added" ? "Putting" : "Taking"} user story #${ref} ${what === "added" ? "in" : "out of"} the epic failed: ` +
+          `${failureText(error)}. ${done.length ? `Done before it: ${done.join(", ")}. ` : "No user story was changed in it. "}` +
+          "Tell the user; taiga_epics_get shows what the epic has now.",
+      );
+    }
+  };
+  for (const story of remove) {
+    await step("removed", story.ref, () => client.send("DELETE", `/epics/${epicId}/related_userstories/${story.id}`));
+  }
+  for (const story of add) {
+    await step("added", story.ref, () => client.send("POST", `/epics/${epicId}/related_userstories`, { epic: epicId, user_story: story.id }));
+  }
 }
 
 let waiting: { code: string; state: string; expires: number } | undefined;
@@ -1639,12 +1672,13 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
     {
       title: "Create an epic",
       description:
-        "Creates an epic, which groups user stories. Without a status it gets the default one of the project. The " +
-        "answer has the number of the new epic and its address.",
+        "Creates an epic, which groups user stories, and puts the user stories given in it. Without a status it gets " +
+        "the default one of the project. The answer has the number of the new epic, its address and its user stories.",
       inputSchema: z.strictObject({
         project,
         subject: z.string().min(1).describe("Title of the epic"),
         ...epicChanges,
+        userStories: storyRefs("Numbers of user stories of this project to put in the epic"),
       }),
       outputSchema: epicWrittenShape,
       annotations: WRITE,
@@ -1653,7 +1687,14 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
       run(async () => {
         const p = await loadProject(client, args.project);
         allow(p, "add", "epic");
-        return epicWritten(client, p, await client.send("POST", "/epics", { project: p.id, ...epicFields(p, args) }));
+        if (args.userStories?.length) {
+          allow(p, "modify", "epic");
+        }
+        const stories = await storyIds(client, p, args.userStories);
+        const epic = await client.send("POST", "/epics", { project: p.id, ...epicFields(p, args) });
+        const url = `${client.site}/project/${p.slug}/epic/${epic.ref}`;
+        await relate(client, epic.id, stories, [], `The epic #${epic.ref} was created (${url}), but not all its user stories went in. `);
+        return epicWritten(client, p, stories.length ? await client.get(`/epics/${epic.id}`) : epic);
       }),
   );
 
@@ -1663,7 +1704,8 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
       title: "Edit an epic",
       description:
         "Changes an epic: only the fields given. A description or the tags are replaced whole, and need the version " +
-        "taiga_epics_get gave. A comment can go alone or with the changes.",
+        "taiga_epics_get gave. addUserStories and removeUserStories put user stories in the epic or take them out, " +
+        "without touching the stories themselves. A comment can go alone or with the changes.",
       inputSchema: z.strictObject({
         project,
         ref: epicRef,
@@ -1677,6 +1719,8 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
           .min(1)
           .optional()
           .describe("Version of the epic as taiga_epics_get gave it. Required with description or tags, which replace what is there"),
+        addUserStories: storyRefs("Numbers of user stories of this project to put in the epic"),
+        removeUserStories: storyRefs("Numbers of user stories to take out of the epic"),
       }),
       outputSchema: epicWrittenShape,
       annotations: { ...WRITE, destructiveHint: true },
@@ -1686,10 +1730,16 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
         const p = await loadProject(client, args.project);
         const fields = epicFields(p, args);
         const given = Object.keys(fields).filter((name) => (fields as Record<string, unknown>)[name] !== undefined);
-        if (!given.length) {
-          throw new Error("Nothing to change: give at least one field.");
+        const adding = args.addUserStories ?? [];
+        const removing = args.removeUserStories ?? [];
+        if (!given.length && !adding.length && !removing.length) {
+          throw new Error("Nothing to change: give at least one field, or user stories to add or remove.");
         }
-        if (!(given.length === 1 && given[0] === "comment" && can(p, "comment_epic"))) {
+        const both = adding.filter((ref: number) => removing.includes(ref));
+        if (both.length) {
+          throw new Error(`${both.map((ref: number) => `#${ref}`).join(", ")} cannot be added to the epic and taken out of it in one call.`);
+        }
+        if (adding.length || removing.length || !(given.length === 1 && given[0] === "comment" && can(p, "comment_epic"))) {
           allow(p, "modify", "epic");
         }
         if (args.version === undefined && (fields.description !== undefined || fields.tags !== undefined)) {
@@ -1705,7 +1755,17 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
               "taiga_epics_get, look at what changed and send the edit with the version it gives.",
           );
         }
-        return epicWritten(client, p, await client.send("PATCH", `/epics/${epic.id}`, { version: epic.version, ...fields }));
+        const toAdd = await storyIds(client, p, adding);
+        const toRemove = await storyIds(client, p, removing);
+        const inIt = new Set((await client.all(`/epics/${epic.id}/related_userstories`)).map((relation: any) => relation.user_story));
+        const outside = toRemove.filter((story) => !inIt.has(story.id));
+        if (outside.length) {
+          throw new Error(`${outside.map((story) => `#${story.ref}`).join(", ")} ${outside.length > 1 ? "are" : "is"} not in epic #${args.ref}: nothing was changed.`);
+        }
+        const changedEpic = given.length ? await client.send("PATCH", `/epics/${epic.id}`, { version: epic.version, ...fields }) : epic;
+        const newOnes = toAdd.filter((story) => !inIt.has(story.id));
+        await relate(client, epic.id, newOnes, toRemove, given.length ? `The fields of epic #${args.ref} were changed, but not all its user stories. ` : "");
+        return epicWritten(client, p, newOnes.length || toRemove.length ? await client.get(`/epics/${epic.id}`) : changedEpic);
       }),
   );
 

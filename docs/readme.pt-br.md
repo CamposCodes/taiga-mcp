@@ -24,9 +24,9 @@ projetos, sprints, histórias de usuário, tarefas, problemas, épicos e os anex
 responde perguntas como "o que está aberto na sprint atual?" ou "quais tarefas estão sem responsável?".
 
 Por padrão o servidor **só lê**: toda chamada ao Taiga é um `GET`. Iniciado com `TAIGA_WRITE=1` ele também cria,
-edita e move histórias de usuário, tarefas e problemas, anexa arquivos a eles, cria e edita épicos, cria e altera
-sprints e escreve páginas da wiki. Ele só exclui quando `TAIGA_DELETE=1` também está definida, e mesmo assim em
-duas chamadas: a primeira só mostra o que seria excluído.
+edita e move histórias de usuário, tarefas e problemas, anexa arquivos a eles, cria e edita épicos e põe histórias
+neles, cria e altera sprints e escreve páginas da wiki. Ele só exclui quando `TAIGA_DELETE=1` também está
+definida, e mesmo assim em duas chamadas: a primeira só mostra o que seria excluído.
 
 Este arquivo está todo em português, com a lista de tools e os diagramas. A documentação detalhada, em `docs/`,
 está em inglês.
@@ -544,7 +544,7 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
   - Destrutiva: **true**
 - **taiga_epics_create**
   - Título: Criar um épico
-  - Descrição: Cria um épico, que agrupa histórias de usuário. Sem status, recebe o padrão do projeto. A resposta traz o número do novo épico e o endereço.
+  - Descrição: Cria um épico, que agrupa histórias de usuário, e põe nele as histórias informadas. Sem status, recebe o padrão do projeto. A resposta traz o número do novo épico, o endereço e as histórias.
   - Parâmetros:
     - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
     - `subject` (string): Título do épico
@@ -553,10 +553,11 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
     - `assignee` (string, opcional): Nome de usuário ou nome completo de um membro, ou "none" para ninguém
     - `tags` (lista de string, opcional): Tags do épico. Numa edição, esta lista substitui a atual
     - `color` (string, opcional): Cor do épico, #RRGGBB (por exemplo "#A5694F")
+    - `userStories` (lista de integer, opcional): Números das histórias deste projeto a pôr no épico
   - Somente leitura: **false**
 - **taiga_epics_update**
   - Título: Editar um épico
-  - Descrição: Altera um épico: só os campos informados. A descrição e as tags são substituídas inteiras e exigem a versão que taiga_epics_get deu. Um comentário pode ir sozinho ou com as mudanças.
+  - Descrição: Altera um épico: só os campos informados. A descrição e as tags são substituídas inteiras e exigem a versão que taiga_epics_get deu. addUserStories e removeUserStories põem histórias no épico ou as tiram dele, sem mexer nas próprias histórias. Um comentário pode ir sozinho ou com as mudanças.
   - Parâmetros:
     - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
     - `ref` (integer): Número do épico (#5 é 5), como taiga_epics_list devolve
@@ -569,6 +570,8 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
     - `blocked` (string, opcional): Por que o épico está bloqueado, o que o bloqueia; "none" o desbloqueia
     - `comment` (string, opcional): Comentário a deixar no épico, em Markdown
     - `version` (integer, opcional): Versão do épico como taiga_epics_get devolveu. Obrigatória com description ou tags, que substituem o que existe
+    - `addUserStories` (lista de integer, opcional): Números das histórias deste projeto a pôr no épico
+    - `removeUserStories` (lista de integer, opcional): Números das histórias a tirar do épico
   - Somente leitura: **false**
   - Destrutiva: **true**
 - **taiga_sprints_create**

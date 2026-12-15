@@ -24,9 +24,9 @@ projects, sprints, user stories, tasks, issues, epics and their attachments in t
 in, and answers questions such as "what is open in the current sprint?" or "which tasks have nobody assigned?".
 
 By default the server **only reads**: every request to Taiga is a `GET`. Started with `TAIGA_WRITE=1` it also
-creates, edits and moves user stories, tasks and issues, attaches files to them, creates and edits epics, creates and
-changes sprints and writes wiki pages. It deletes only when `TAIGA_DELETE=1` is set as well, and then in two
-calls: the first only shows what would be deleted.
+creates, edits and moves user stories, tasks and issues, attaches files to them, creates and edits epics and puts
+user stories in them, creates and changes sprints and writes wiki pages. It deletes only when `TAIGA_DELETE=1` is
+set as well, and then in two calls: the first only shows what would be deleted.
 
 ## Features
 
@@ -534,7 +534,7 @@ fails when the two differ. Example calls, example answers and errors of each too
   - Destructive: **true**
 - **taiga_epics_create**
   - Title: Create an epic
-  - Description: Creates an epic, which groups user stories. Without a status it gets the default one of the project. The answer has the number of the new epic and its address.
+  - Description: Creates an epic, which groups user stories, and puts the user stories given in it. Without a status it gets the default one of the project. The answer has the number of the new epic, its address and its user stories.
   - Parameters:
     - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
     - `subject` (string): Title of the epic
@@ -543,10 +543,11 @@ fails when the two differ. Example calls, example answers and errors of each too
     - `assignee` (string, optional): Username or full name of a member, or "none" for nobody
     - `tags` (list of string, optional): Tags of the epic. On an edit this list replaces the current one
     - `color` (string, optional): Color of the epic, #RRGGBB (e.g. "#A5694F")
+    - `userStories` (list of integer, optional): Numbers of user stories of this project to put in the epic
   - Read-only: **false**
 - **taiga_epics_update**
   - Title: Edit an epic
-  - Description: Changes an epic: only the fields given. A description or the tags are replaced whole, and need the version taiga_epics_get gave. A comment can go alone or with the changes.
+  - Description: Changes an epic: only the fields given. A description or the tags are replaced whole, and need the version taiga_epics_get gave. addUserStories and removeUserStories put user stories in the epic or take them out, without touching the stories themselves. A comment can go alone or with the changes.
   - Parameters:
     - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
     - `ref` (integer): Number of the epic (#5 is 5), as taiga_epics_list gives it
@@ -559,6 +560,8 @@ fails when the two differ. Example calls, example answers and errors of each too
     - `blocked` (string, optional): Why the epic is blocked, which blocks it; "none" unblocks it
     - `comment` (string, optional): Comment to leave on the epic, Markdown
     - `version` (integer, optional): Version of the epic as taiga_epics_get gave it. Required with description or tags, which replace what is there
+    - `addUserStories` (list of integer, optional): Numbers of user stories of this project to put in the epic
+    - `removeUserStories` (list of integer, optional): Numbers of user stories to take out of the epic
   - Read-only: **false**
   - Destructive: **true**
 - **taiga_sprints_create**

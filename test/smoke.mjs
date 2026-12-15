@@ -40,6 +40,16 @@ const epic = { id: 900, ref: 30, subject: 'Épico', status: 51, status_extra_inf
 const doneEpic = { ...epic, id: 901, ref: 31, subject: 'Épico feito', status: 52, status_extra_info: { name: 'Feita', is_closed: true }, is_closed: true, assigned_to: null, color: '#123456', tags: [], user_stories_counts: { total: 0, progress: 0 }, is_blocked: true, blocked_note: 'espera o cliente', version: 1 }
 const epicStoriesOf = { 900: [100], 901: [], 902: [] }
 let createdEpic
+const relation = (epicId) => (sent) => {
+  if (sent.epic !== epicId) return answer(400, { epic: ['Invalid epic'] })
+  if (sent.user_story === 103) return answer(400, { _error_message: 'Recusado' })
+  epicStoriesOf[epicId].push(sent.user_story)
+  return answer(201, { epic: epicId, user_story: sent.user_story, order: 1 })
+}
+const unrelate = (epicId, storyId) => () => {
+  epicStoriesOf[epicId] = epicStoriesOf[epicId].filter((id) => id !== storyId)
+  return answer(204, '')
+}
 const sparse = [{ id: 400, ref: 20, subject: 'Solta', status: 99, assigned_to: 77, tags: ['x'], is_blocked: true, blocked_note: '' }, { id: 401, ref: 21, subject: 'Mais solta', status_extra_info: { is_closed: true } }]
 const wiki = {
   701: { id: 701, project: 32, slug: 'home', content: '# Início\n\nTexto', version: 2, owner: 9, last_modifier: 9, created_date: '2026-10-01T12:00:00Z', modified_date: '2026-10-09T15:30:00Z' },
@@ -82,6 +92,8 @@ const routes = {
   'GET /userstories': (q) => (q.has('epic') ? (epicStoriesOf[q.get('epic')] ?? []).map((id) => ({ ...us, id, ref: { 100: 12, 102: 19, 103: 24 }[id] })) : q.get('project') === '34' ? answer(200, sparse) : Array.from({ length: 77 }, () => us)),
   'GET /epics': (q) => (q.get('project') === '34' ? [{ id: 903, ref: 40, subject: 'Solto', status: 99, assigned_to: 77, tags: ['x'], is_blocked: true, blocked_note: '', user_stories_counts: 4 }, { id: 904, ref: 41, subject: 'Mais solto', status_extra_info: { is_closed: true } }] : [epic, doneEpic]),
   'GET /epics/by_ref': (q) => ({ 30: { ...epic, description: 'Agrupa o cadastro', owner_extra_info: { username: 'ana' } }, 31: { ...doneEpic, description: null }, 33: answer(500, { _error_message: 'falhou' }) })[q.get('ref')] ?? answer(404, { _error_message: 'No Epic matches the given query.' }),
+  'GET /epics/900': () => ({ ...epic, user_stories_counts: { total: epicStoriesOf[900].length, progress: 0 } }),
+  'GET /epics/902': () => ({ ...createdEpic, user_stories_counts: { total: epicStoriesOf[902].length, progress: 0 } }),
   'POST /epics': (sent) => {
     if (sent.subject === 'recusado') return answer(400, { subject: ['This field is wrong.'] })
     epicStoriesOf[902] = []
@@ -89,6 +101,12 @@ const routes = {
     return answer(201, createdEpic)
   },
   'PATCH /epics/900': (sent) => (sent.version === epic.version ? { ...epic, ...sent, status_extra_info: undefined, is_closed: undefined, tags: sent.tags ?? epic.tags, version: epic.version + 1 } : answer(400, { version: ['The version parameter is not valid'] })),
+  'GET /epics/900/related_userstories': () => epicStoriesOf[900].map((id) => ({ epic: 900, user_story: id, order: 1 })),
+  'POST /epics/900/related_userstories': relation(900),
+  'POST /epics/902/related_userstories': relation(902),
+  'DELETE /epics/900/related_userstories/100': unrelate(900, 100),
+  'DELETE /epics/900/related_userstories/102': unrelate(900, 102),
+  'DELETE /epics/900/related_userstories/103': () => answer(500, ''),
   'GET /history/epic/900': () => [{ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: 'começou', delete_comment_date: null, values_diff: { status: ['Nova', 'Feita'] } }],
   'GET /tasks': (q) => (q.get('project') === '35' ? bigTasks : q.get('project') === '34' ? [{ id: 402, ref: 22, subject: 'Sem história', status: 11 }] : oneMoreTask ? [task, { ...task, id: 202, ref: 18, subject: 'Outra tarefa' }] : [task]),
   'GET /issues': () => [issue],
@@ -969,41 +987,70 @@ await scenario('taiga_attachments_add refuses the keys and credentials of a know
   assert.ok(seen.at(-1).body.includes('filename="notas.txt"'))
 })
 
-await scenario('taiga_epics_create creates an epic with names turned into ids, and a wrong name or color is refused before anything is sent', async () => {
+await scenario('taiga_epics_create creates an epic with names turned into ids, and puts the user stories given in it', async () => {
   const before = seen.length
-  const created = await w.call('taiga_epics_create', { project: 'my-project', subject: 'Cadastro', description: 'Tudo do cadastro', status: 'nova', assignee: 'ana', tags: ['cliente'], color: '#A5694F' })
-  assert.deepEqual(sent(before).map((r) => [r.method, r.path, r.body]), [['POST', '/api/v1/epics', { project: 32, subject: 'Cadastro', description: 'Tudo do cadastro', status: 51, assigned_to: 9, tags: ['cliente'], color: '#A5694F' }]])
-  assert.deepEqual(created, { ref: 32, subject: 'Cadastro', status: 'Nova', closed: false, assignee: 'ana', color: '#A5694F', tags: ['cliente'], userStories: 0, blocked: false, createdAt: '2026-10-10T12:00:00Z', modifiedAt: '2026-10-10T12:00:00Z', version: 1, url: `${base}/project/my-project/epic/32`, userStoryList: [] })
+  const created = await w.call('taiga_epics_create', { project: 'my-project', subject: 'Cadastro', description: 'Tudo do cadastro', status: 'nova', assignee: 'ana', tags: ['cliente'], color: '#A5694F', userStories: [12, 19, 12] })
+  assert.deepEqual(sent(before).map((r) => [r.method, r.path, r.body]), [
+    ['POST', '/api/v1/epics', { project: 32, subject: 'Cadastro', description: 'Tudo do cadastro', status: 51, assigned_to: 9, tags: ['cliente'], color: '#A5694F' }],
+    ['POST', '/api/v1/epics/902/related_userstories', { epic: 902, user_story: 100 }],
+    ['POST', '/api/v1/epics/902/related_userstories', { epic: 902, user_story: 102 }],
+  ])
+  assert.deepEqual(created, { ref: 32, subject: 'Cadastro', status: 'Nova', closed: false, assignee: 'ana', color: '#A5694F', tags: ['cliente'], userStories: 2, blocked: false, createdAt: '2026-10-10T12:00:00Z', modifiedAt: '2026-10-10T12:00:00Z', version: 1, url: `${base}/project/my-project/epic/32`, userStoryList: [{ ref: 12, subject: 'História', status: 'A fazer', closed: false, sprint: 'Sprint 12', assignees: ['ana'] }, { ref: 19, subject: 'História', status: 'A fazer', closed: false, sprint: 'Sprint 12', assignees: ['ana'] }] })
   const alone = await w.call('taiga_epics_create', { project: 'my-project', subject: 'Sozinho' })
   assert.deepEqual([seen.findLast((r) => r.method === 'POST').body, alone.userStoryList, alone.status], [{ project: 32, subject: 'Sozinho' }, [], 'Nova'])
-  const refused = seen.length
+})
+await scenario('An epic created whose user stories do not all go in says which went in, and a wrong story or color is refused before anything is sent', async () => {
+  const half = (await w.call('taiga_epics_create', { project: 'my-project', subject: 'Metade', userStories: [12, 24] })).error
+  assert.match(half, new RegExp(`^The epic #32 was created \\(${base}/project/my-project/epic/32\\), but not all its user stories went in\\. Putting user story #24 in the epic failed: .*Recusado.*\\. Done before it: added #12\\. Tell the user; taiga_epics_get shows what the epic has now\\.$`))
+  const before = seen.length
+  assert.match((await w.call('taiga_epics_create', { project: 'my-project', subject: 'Errado', userStories: [13] })).error, /^#13 is not a user story: it is a task\.$/)
   assert.match((await w.call('taiga_epics_create', { project: 'my-project', subject: 'Cor', color: 'red' })).error, /color must be #RRGGBB/)
   assert.match((await w.call('taiga_epics_create', { project: 'bare-project', subject: 'Status', status: 'Nova' })).error, /^Unknown epic status "Nova"\. Valid: $/)
   assert.match((await w.call('taiga_epics_create', { project: 'my-project', subject: 'Gente', assignee: 'ninguém' })).error, /^"ninguém" is not a member of this project/)
   assert.match((await w.call('taiga_epics_create', { project: 'comment-project', subject: 'Sem direito' })).error, /^You do not have permission to create an epic in comment-project: your role lacks the Taiga permission add_epic\. Nothing was done\. What your role allows here instead: \(1\) ask a project admin/)
-  assert.deepEqual(sent(refused), [])
+  assert.deepEqual(sent(before), [])
   assert.match((await w.call('taiga_epics_create', { project: 'my-project', subject: 'recusado' })).error, /^Taiga refused subject: This field is wrong\.$/)
 })
-await scenario('taiga_epics_update changes the fields given with the version that was read', async () => {
+await scenario('taiga_epics_update changes the fields given with the version that was read, and adds and removes user stories without touching them', async () => {
   const before = seen.length
   const edited = await w.call('taiga_epics_update', { project: 'my-project', ref: 30, status: 'Feita', description: 'Novo texto', blocked: 'none', color: '#000000', comment: 'fechado', version: 3 })
   assert.deepEqual(sent(before).map((r) => [r.method, r.path, r.body]), [['PATCH', '/api/v1/epics/900', { version: 3, description: 'Novo texto', status: 52, color: '#000000', is_blocked: false, blocked_note: '', comment: 'fechado' }]])
-  assert.deepEqual([edited.status, edited.closed, edited.version, edited.color, edited.url, edited.userStoryList.map((story) => story.ref)], ['Feita', true, 4, '#000000', `${base}/project/my-project/epic/30`, [12]])
-  await w.call('taiga_epics_update', { project: 'my-project', ref: 30, assignee: 'none', blocked: 'espera o cliente' })
-  assert.deepEqual(seen.findLast((r) => r.method === 'PATCH').body, { version: 3, assigned_to: null, is_blocked: true, blocked_note: 'espera o cliente' })
+  assert.deepEqual([edited.status, edited.closed, edited.version, edited.color, edited.url], ['Feita', true, 4, '#000000', `${base}/project/my-project/epic/30`])
+  const linked = seen.length
+  const moved = await w.call('taiga_epics_update', { project: 'my-project', ref: 30, addUserStories: [19, 12] })
+  assert.deepEqual(sent(linked).map((r) => [r.method, r.path, r.body]), [['POST', '/api/v1/epics/900/related_userstories', { epic: 900, user_story: 102 }]])
+  assert.deepEqual(moved.userStoryList.map((story) => story.ref), [12, 19])
+  const unlinked = seen.length
+  const out = await w.call('taiga_epics_update', { project: 'my-project', ref: 30, removeUserStories: [19, 12] })
+  assert.deepEqual(sent(unlinked).map((r) => [r.method, r.path]), [['DELETE', '/api/v1/epics/900/related_userstories/102'], ['DELETE', '/api/v1/epics/900/related_userstories/100']])
+  assert.deepEqual([out.userStoryList, out.userStories], [[], 0])
+  await w.call('taiga_epics_update', { project: 'my-project', ref: 30, addUserStories: [12] })
+  assert.deepEqual(epicStoriesOf[900], [100])
 })
-await scenario('An edit of an epic that would lose a change is refused before anything is sent, and a comment alone needs only comment_epic', async () => {
+await scenario('An edit of an epic that would lose a change, or that names a story not in it, is refused before anything is sent', async () => {
   const before = seen.length
   for (const change of [{ description: 'outro' }, { tags: ['outra'] }]) {
     assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 30, ...change })).error, /^A description or the tags replace what epic #30 has now: read it with taiga_epics_get and give its version/)
   }
   assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 30, description: 'outro', version: 2 })).error, /^Epic #30 changed since you read it \(you sent version 2\)\. Read it again with taiga_epics_get/)
-  assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 30 })).error, /^Nothing to change: give at least one field\.$/)
+  assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 30 })).error, /^Nothing to change: give at least one field, or user stories to add or remove\.$/)
+  assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 30, addUserStories: [19], removeUserStories: [19] })).error, /^#19 cannot be added to the epic and taken out of it in one call\.$/)
+  assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 30, removeUserStories: [24] })).error, /^#24 is not in epic #30: nothing was changed\.$/)
+  assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 30, removeUserStories: [19, 24] })).error, /^#19, #24 are not in epic #30: nothing was changed\.$/)
   assert.match((await w.call('taiga_epics_update', { project: 'my-project', ref: 12, subject: 'x' })).error, /^#12 is not an epic: it is a user story/)
   assert.match((await w.call('taiga_epics_update', { project: 'comment-project', ref: 30, subject: 'x' })).error, /^You do not have permission to change an epic in comment-project: your role lacks the Taiga permission modify_epic\. Nothing was done\. What your role allows here instead: \(1\) leave a comment on it saying what should change \(taiga_epics_update with only comment\); \(2\) ask a project admin/)
+  assert.match((await w.call('taiga_epics_update', { project: 'comment-project', ref: 30, addUserStories: [19] })).error, /lacks the Taiga permission modify_epic/)
   assert.deepEqual(sent(before), [])
   await w.call('taiga_epics_update', { project: 'comment-project', ref: 30, comment: 'Falta o cadastro' })
   assert.deepEqual(sent(before).map((r) => [r.method, r.path, r.body]), [['PATCH', '/api/v1/epics/900', { version: 3, comment: 'Falta o cadastro' }]])
+  await w.call('taiga_epics_update', { project: 'my-project', ref: 30, assignee: 'none', blocked: 'espera o cliente' })
+  assert.deepEqual(seen.findLast((r) => r.method === 'PATCH').body, { version: 3, assigned_to: null, is_blocked: true, blocked_note: 'espera o cliente' })
+  epicStoriesOf[900].push(103)
+  const stuck = (await w.call('taiga_epics_update', { project: 'my-project', ref: 30, removeUserStories: [24] })).error
+  assert.match(stuck, /^Taking user story #24 out of the epic failed: .*\. No user story was changed in it\. Tell the user/)
+  epicStoriesOf[900] = [100]
+  const failed = (await w.call('taiga_epics_update', { project: 'my-project', ref: 30, subject: 'Novo nome', addUserStories: [24] })).error
+  assert.match(failed, /^The fields of epic #30 were changed, but not all its user stories\. Putting user story #24 in the epic failed: .*Recusado.*\. No user story was changed in it\. Tell the user/)
 })
 await scenario('A change the role does not allow is refused before anything is sent, with what the role allows instead', async () => {
   const before = seen.length

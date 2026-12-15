@@ -4,7 +4,7 @@
   "display_name": "Taiga",
   "version": "0.4.0",
   "description": "Read a Taiga 6 installation and, when allowed, create, edit, move and delete its items.",
-  "long_description": "Connects Claude to a Taiga 6 installation. It reads projects, sprints, user stories, tasks, issues, epics, wiki pages and their attachments in the name of the person whose token it has. With writing allowed it also creates, edits and moves user stories, tasks and issues, attaches files to them, creates and edits epics, creates and changes sprints and writes wiki pages. With deleting allowed too, it deletes them after showing what would go and asking.",
+  "long_description": "Connects Claude to a Taiga 6 installation. It reads projects, sprints, user stories, tasks, issues, epics, wiki pages and their attachments in the name of the person whose token it has. With writing allowed it also creates, edits and moves user stories, tasks and issues, attaches files to them, creates and edits epics and puts user stories in them, creates and changes sprints and writes wiki pages. With deleting allowed too, it deletes them after showing what would go and asking.",
   "author": {
     "name": "CamposCodes",
     "url": "https://github.com/CamposCodes"

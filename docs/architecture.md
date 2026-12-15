@@ -390,12 +390,13 @@ its log of the server, so the trail lasts as long as that log.
 | `GET /history/userstory/<id>`, `GET /history/task/<id>`, `GET /history/issue/<id>` | `taiga_items_get` with `include` |
 | `GET /search` | `taiga_search` |
 | `GET /epics`, `GET /epics/by_ref`, `GET /epics/<id>` | `taiga_epics_list`, `taiga_epics_get`, and the version read of `taiga_epics_update` |
-| `GET /userstories?epic=<id>` | the user stories of an epic, in `taiga_epics_get` and the two tools that write epics |
+| `GET /userstories?epic=<id>`, `GET /epics/<id>/related_userstories` | the user stories of an epic, in `taiga_epics_get` and the two tools that write epics |
 | `GET /history/epic/<id>` | `taiga_epics_get` with `include` |
 | `POST /userstories`, `PATCH /userstories/<id>` | `taiga_userstories_create`, `taiga_userstories_update` |
 | `POST /tasks`, `PATCH /tasks/<id>` | `taiga_tasks_create`, `taiga_tasks_update` |
 | `POST /issues`, `PATCH /issues/<id>` | `taiga_issues_create`, `taiga_issues_update` |
 | `POST /epics`, `PATCH /epics/<id>` | `taiga_epics_create`, `taiga_epics_update` |
+| `POST /epics/<id>/related_userstories`, `DELETE /epics/<id>/related_userstories/<user story id>` | putting a user story in an epic or taking it out, in `taiga_epics_create` and `taiga_epics_update` |
 | `POST /userstories/attachments`, `POST /tasks/attachments`, `POST /issues/attachments` | `taiga_attachments_add` |
 | `DELETE /userstories/<id>`, `DELETE /tasks/<id>`, `DELETE /issues/<id>` | `taiga_items_delete`, on its second call |
 
