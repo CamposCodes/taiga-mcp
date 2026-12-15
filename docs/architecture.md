@@ -68,10 +68,10 @@ flowchart TD
     missing["Exit 1: Missing environment variable"]
     unsafe["Exit 1: TAIGA_URL refused"]
     alone["Exit 1: TAIGA_DELETE=1 needs TAIGA_WRITE=1"]
-    me["GET /users/me, in the background"]
-    line["stderr: the user and the mode, or why the tools will fail"]
-    listen["serveStdio: listen on the stdio connection"]
-    ready(["Ready: one status line on stderr"])
+    listen["serveStdio: listen on the stdio connection, without waiting for the network"]
+    me["In the background: GET /users/me"]
+    report["Stderr only: the status line, or the reason it failed. The process stays up"]
+    ready(["Ready: initialize and tools/list answer"])
     read["Register the 10 read tools"]
     gate{"TAIGA_WRITE is 1 or true?"}
     write["Register the 7 write tools"]
@@ -87,9 +87,9 @@ flowchart TD
     token -->|"yes"| pair
     pair -->|"yes"| alone
     pair -->|"no"| listen
-    listen --> ready
     listen --> me
-    me --> line
+    me --> report
+    listen --> ready
     ready -->|"the client opens the connection"| read
     read --> gate
     gate -->|"no"| serving
@@ -102,11 +102,14 @@ flowchart TD
 
 </details>
 
-- A missing variable, a refused address or `TAIGA_DELETE=1` without `TAIGA_WRITE=1` ends the process with exit
-  code 1 and one line on stderr, before any tool exists. The client shows that line in its server log.
-- The server does not wait for Taiga to start: it serves the connection at once and checks the token with
-  `GET /users/me` in the background. A refused token, or a Taiga that is down or slow, leaves the tools listed, each
-  answering with the error and what to tell the user, and one line on stderr says why.
+- A missing variable, a refused address, a token with a space in it or `TAIGA_DELETE=1` without `TAIGA_WRITE=1`
+  ends the process with exit code 1 and one line on stderr, before any tool exists. The client shows that line in
+  its server log.
+- The network is not part of the start. `serveStdio` runs first, and the check with `GET /users/me` runs in the
+  background: it only writes to stderr, either the status line or the reason it failed, and never ends the
+  process. With a token that Taiga refuses, a Taiga that is down or one that is slow, `initialize` and `tools/list`
+  answer as usual, and each tool returns the error: `Taiga refused the token: it expired or is wrong. ...` for a
+  401, or the network error for the rest.
 - `TAIGA_URL` must start with `https://`: over plain `http://` the token would travel in clear text. Only this
   machine (`localhost`, `127.0.0.1`, `[::1]`) may be reached over `http://`. An address with a user or a password
   in it is refused too. The address is checked before any request is made.
@@ -123,7 +126,7 @@ flowchart TD
   registration as a step of the start.
 - After that, every change sent to Taiga and every tool error leaves one line on stderr, with the time: the
   trail of what the server did and refused. See [What 0.3.0 added to the design](#what-030-added-to-the-design).
-- The server writes one status line to stderr when it is ready, for example
+- When the check in the background succeeds, the server writes one status line to stderr, for example
   `taiga-mcp: https://taiga.example.com as ana (read-only)`. With writing on the line ends with
   `(writes user stories, tasks, issues and attachments)`, and with deleting on with
   `(writes user stories, tasks, issues and attachments, and deletes them)`. stdout carries only protocol messages.
