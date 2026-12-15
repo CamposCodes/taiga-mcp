@@ -6,6 +6,7 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, posix } from 'node:path'
 
 const seen = []
+const jwt = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ token_type: 'access', exp: 1797360874, user_id: 9 })).toString('base64url'), 'c2lnbmF0dXJl'].join('.')
 const KINDS = ['us', 'task', 'issue']
 const ALL = ['view_project', 'view_us', 'view_tasks', 'view_issues', ...KINDS.flatMap((k) => [`add_${k}`, `modify_${k}`, `comment_${k}`, `delete_${k}`]), 'view_wiki_pages', 'add_wiki_page', 'modify_wiki_page', 'delete_wiki_page', 'view_wiki_links', 'add_wiki_link', 'delete_wiki_link', 'view_milestones', 'add_milestone', 'modify_milestone', 'delete_milestone']
 const project = {
@@ -169,7 +170,7 @@ const fake = createServer(async (req, res) => {
     res.end(typeof payload === 'string' ? payload : JSON.stringify(payload))
   }
   if (req.headers.authorization === 'Bearer slow') return setTimeout(() => res.destroyed || reply(answer(401, { _error_message: 'no' })), 15_000).unref()
-  if (!['Bearer good', 'Bearer plain'].includes(req.headers.authorization)) return reply(answer(401, { _error_message: 'no' }))
+  if (![`Bearer ${jwt}`, 'Bearer good', 'Bearer plain'].includes(req.headers.authorization)) return reply(answer(401, { _error_message: 'no' }))
   if (req.method !== 'GET' && (body?.project === 34 || String(body).includes('name="project"\r\n\r\n34'))) return reply(answer(403, { _error_message: 'You do not have permission to perform this action.' }))
   const route = routes[`${req.method} ${url.pathname.replace('/api/v1', '')}`]
   const data = route ? route(req.method === 'GET' ? url.searchParams : body, req) : answer(404, { _error_message: 'not found' })
@@ -346,6 +347,19 @@ await scenario('The 2026-07-28 opening (server/discover, no handshake) is served
 
 await scenario('taiga_me gives the current user', async () => {
   assert.deepEqual(await s.call('taiga_me'), { id: 9, username: 'ana', fullName: 'Ana Rocha', email: 'ana@example.com' })
+})
+await scenario('A token that says when it expires shows it in taiga_me and on stderr, and the token itself is in no output', async () => {
+  const timed = start(jwt)
+  await timed.open()
+  const when = new Date(1797360874 * 1000).toISOString()
+  assert.equal((await timed.call('taiga_me')).tokenExpiresAt, when)
+  await timed.until(new RegExp(`as ana \\(read-only\\); the token expires at ${when.replaceAll('.', '\\.')}$`, 'm'))
+  assert.ok(!('tokenExpiresAt' in await s.call('taiga_me')))
+  for (const part of jwt.split('.')) assert.ok(!timed.wrote().includes(part), part)
+  await timed.stop()
+})
+await scenario('A refused token tells the model not to have the token pasted in the conversation', async () => {
+  assert.match((await s.call('taiga_projects_get', { project: 'expired' })).error, /Do not paste the token in the conversation: it goes in the configuration of this server\.$/)
 })
 await scenario('taiga_projects_list gives the projects of the user', async () => {
   const list = await s.call('taiga_projects_list')
@@ -526,7 +540,7 @@ await scenario('The token goes to the API and nowhere else', async () => {
   const files = seen.slice(mediaFrom).filter((r) => r.path.startsWith('/media/'))
   assert.equal(files.length, 10)
   assert.ok(files.every((r) => r.auth === undefined))
-  assert.ok(seen.filter((r) => r.path.startsWith('/api/')).every((r) => ['Bearer good', 'Bearer plain', 'Bearer bad', 'Bearer slow'].includes(r.auth)))
+  assert.ok(seen.filter((r) => r.path.startsWith('/api/')).every((r) => ['Bearer good', 'Bearer plain', 'Bearer bad', 'Bearer slow', `Bearer ${jwt}`].includes(r.auth)))
   assert.ok(!s.wrote().includes('good'))
 })
 
@@ -535,7 +549,7 @@ await scenario('What Taiga refuses comes back as it said it, or as the status wh
   assert.match((await s.call('taiga_sprints_list', { project: 'bare-project' })).error, /^502 Bad Gateway on GET \/milestones$/)
 })
 await scenario('A token that expires in the middle of a run says how to renew it', async () => {
-  assert.match((await s.call('taiga_projects_get', { project: 'expired' })).error, /^Taiga refused the token: it expired or is wrong\..*set TAIGA_TOKEN again\. Tell the user that no tool of this server works until then: .*has to start the server again\.$/)
+  assert.match((await s.call('taiga_projects_get', { project: 'expired' })).error, /^Taiga refused the token: it expired or is wrong\..*set TAIGA_TOKEN again\. Tell the user that no tool of this server works until then: .*has to start the server again\. /)
 })
 await scenario('A read that does not get through is sent once more, and answers as if nothing had happened', async () => {
   drop.GET = 1
@@ -562,7 +576,7 @@ await scenario('TAIGA_WRITE=1 adds 11 tools that write, and none that deletes', 
   assert.ok(writer.tools.every((t) => t.inputSchema.additionalProperties === false))
   assert.deepEqual(writer.tools.filter((t) => t.annotations.destructiveHint).map((t) => t.name), ['taiga_userstories_update', 'taiga_tasks_update', 'taiga_issues_update', 'taiga_sprints_update', 'taiga_wiki_update'])
   assert.match(writer.instructions, /do not work around it.*Nothing can be deleted\./)
-  await w.until(/\(writes user stories, tasks, issues and attachments\)/)
+  await w.until(/\(writes user stories, tasks, issues, sprints, wiki pages and attachments\)$/m)
 })
 await scenario('TAIGA_WRITE and TAIGA_DELETE are on with 1 or with true, and with nothing else', async () => {
   const count = async (extra) => {
@@ -853,7 +867,7 @@ await scenario('TAIGA_DELETE=1 adds the three tools that delete, marked as destr
   assert.deepEqual(deleter.tools.slice(23).map((t) => t.name), ['taiga_items_delete', 'taiga_sprints_delete', 'taiga_wiki_delete'])
   assert.ok(deleter.tools.slice(23).every((t) => t.annotations.destructiveHint === true && t.annotations.readOnlyHint === false))
   assert.match(deleter.instructions, /taiga_items_delete, a sprint with taiga_sprints_delete and a wiki page with taiga_wiki_delete, each in two calls.*only after a yes/)
-  await d.until(/\(writes user stories, tasks, issues and attachments, and deletes them\)/)
+  await d.until(/\(writes user stories, tasks, issues, sprints, wiki pages and attachments, and deletes them\)$/m)
 })
 await scenario('In full mode tools/list asks the client to ask the user on the four tools that delete or send a file, and marks taiga_sprints_update as destructive', async () => {
   const asking = ['taiga_attachments_add', 'taiga_items_delete', 'taiga_sprints_delete', 'taiga_wiki_delete']

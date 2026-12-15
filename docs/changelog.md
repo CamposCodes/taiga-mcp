@@ -33,6 +33,9 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   token in the background. A refused token, or a Taiga that is down or slow, no longer stops the process: every tool
   answers with the error and what to tell the user, and a line on stderr says why. A missing or malformed variable
   still stops it with exit code 1.
+- `taiga_me` gives `tokenExpiresAt` when the token is a JWT that says when it expires, and the line written on
+  stderr once the token is checked says it too. The error for a refused token adds that the token is not to be
+  pasted in the conversation, and the line of the writing mode names sprints and wiki pages.
 
 ### Fixed
 

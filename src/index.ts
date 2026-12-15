@@ -80,6 +80,7 @@ const KINDS: Record<Kind, { path: string; history: string; statuses: string; a: 
 
 class TaigaClient {
   readonly site: string;
+  readonly expiresAt: string | undefined;
   private readonly baseUrl: string;
 
   constructor(
@@ -88,6 +89,7 @@ class TaigaClient {
   ) {
     this.site = url.replace(/\/+$/, "").replace(/\/api\/v1$/, "");
     this.baseUrl = this.site + "/api/v1";
+    this.expiresAt = expiryOf(token);
   }
 
   async page(path: string, query: Record<string, unknown> = {}): Promise<{ total: number; items: any[] }> {
@@ -193,7 +195,7 @@ class TaigaClient {
         "Taiga refused the token: it expired or is wrong. Log in to Taiga in the browser, copy the value of " +
           '"token" from Local Storage and set TAIGA_TOKEN again. Tell the user that no tool of this server works ' +
           "until then: the new token goes in the configuration of this server in the client, which has to start " +
-          "the server again.",
+          "the server again. Do not paste the token in the conversation: it goes in the configuration of this server.",
       );
     }
     if (response.status === 403) {
@@ -207,6 +209,19 @@ class TaigaClient {
       throw Object.assign(new Error(data?._error_message || data?.detail || `${response.status} ${response.statusText} on ${what}${fields}`), { status: response.status });
     }
     return data;
+  }
+}
+
+function expiryOf(token: string): string | undefined {
+  const parts = token.split(".");
+  if (parts.length !== 3) {
+    return undefined;
+  }
+  try {
+    const exp = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"))?.exp;
+    return typeof exp === "number" && Number.isFinite(exp) ? new Date(exp * 1000).toISOString() : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -650,13 +665,25 @@ function registerTools(server: McpServer, client: TaigaClient) {
       title: "Current user",
       description: "The Taiga user this server reads as.",
       inputSchema: z.strictObject({}),
-      outputSchema: z.object({ id: z.number(), username: z.string(), fullName: text, email: text }),
+      outputSchema: z.object({
+        id: z.number(),
+        username: z.string(),
+        fullName: text,
+        email: text,
+        tokenExpiresAt: z.string().optional().describe("When the token stops working, read from the token itself; left out when the token does not say"),
+      }),
       annotations: READ,
     },
     () =>
       run(async () => {
         const me = await client.get("/users/me");
-        return { id: me.id, username: me.username, fullName: me.full_name_display ?? me.full_name, email: me.email };
+        return {
+          id: me.id,
+          username: me.username,
+          fullName: me.full_name_display ?? me.full_name,
+          email: me.email,
+          ...(client.expiresAt ? { tokenExpiresAt: client.expiresAt } : {}),
+        };
       }),
   );
 
@@ -1690,9 +1717,10 @@ async function main() {
     }
     return server;
   });
-  const mode = !write ? "read-only" : `writes user stories, tasks, issues and attachments${remove ? ", and deletes them" : ""}`;
+  const mode = !write ? "read-only" : `writes user stories, tasks, issues, sprints, wiki pages and attachments${remove ? ", and deletes them" : ""}`;
+  const expiry = client.expiresAt ? `; the token expires at ${client.expiresAt}` : "";
   client.get("/users/me").then(
-    (me) => console.error(`taiga-mcp: ${client.site} as ${me.username} (${mode})`),
+    (me) => console.error(`taiga-mcp: ${client.site} as ${me.username} (${mode})${expiry}`),
     (error) => console.error(`taiga-mcp: ${client.site} (${mode}): the tools answer with this error until it is solved: ${oneLine(error instanceof Error ? error.message : error)}`),
   );
 }
