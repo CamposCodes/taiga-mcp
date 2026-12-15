@@ -50,6 +50,7 @@ const rpc = (method, params) => Promise.race([
 const mine = new Map()
 const mineWiki = new Set()
 let wikiTitle
+let wikiSlug
 let wikiLinkCreated = false
 const mineSprints = new Set()
 const described = new Map()
@@ -231,11 +232,15 @@ try {
     assert.match((await call(tool, { project: slug, ref })).error, /Nothing to change/)
   })
   const stamp = Date.now().toString(36)
-  const wikiSlug = `teste-mcp-${stamp}`
+  wikiSlug = `teste-mcp-${stamp}`
   wikiTitle = `${label} ${stamp}`
   let wikiMenuNote
   const wikiLinkHrefs = async () => {
-    const response = await fetch(`${env.TAIGA_URL.replace(/\/+$/, '')}/api/v1/wiki-links?project=${project.id}`, { method: 'GET', headers: { Authorization: `Bearer ${env.TAIGA_TOKEN}`, 'x-disable-pagination': 'True' } })
+    const api = `${env.TAIGA_URL.replace(/\/+$/, '')}/api/v1`
+    const headers = { Authorization: `Bearer ${env.TAIGA_TOKEN}`, 'x-disable-pagination': 'True' }
+    const found = await fetch(`${api}/projects/by_slug?slug=${encodeURIComponent(slug)}`, { method: 'GET', headers })
+    assert.ok(found.ok, `GET projects/by_slug answered ${found.status}`)
+    const response = await fetch(`${api}/wiki-links?project=${(await found.json()).id}`, { method: 'GET', headers })
     assert.ok(response.ok, `GET wiki-links answered ${response.status}`)
     return (await response.json()).map((link) => link.href)
   }
