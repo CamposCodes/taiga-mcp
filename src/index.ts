@@ -49,10 +49,22 @@ const limit = (ms: number) => {
   return signal ? AbortSignal.any([AbortSignal.timeout(ms), signal]) : AbortSignal.timeout(ms);
 };
 
-function cancellable(server: McpServer): McpServer {
+const unbounded = (key: string, value: unknown) =>
+  (key === "maximum" && value === Number.MAX_SAFE_INTEGER) || (key === "minimum" && value === Number.MIN_SAFE_INTEGER) ? undefined : value;
+
+function portable(schema: any) {
+  const std = schema["~standard"];
+  const input = std.jsonSchema.input;
+  std.jsonSchema = { ...std.jsonSchema, input: (options: unknown) => JSON.parse(JSON.stringify(input(options)), unbounded) };
+  return schema;
+}
+
+function prepared(server: McpServer): McpServer {
   const register = server.registerTool.bind(server) as (...args: any[]) => unknown;
-  (server as any).registerTool = (name: string, config: unknown, handler: (...args: any[]) => unknown) =>
-    register(name, config, (args: unknown, ctx: any) => cancelled.run(ctx?.mcpReq?.signal, () => handler(args, ctx)));
+  (server as any).registerTool = (name: string, config: any, handler: (...args: any[]) => unknown) =>
+    register(name, { ...config, inputSchema: portable(config.inputSchema) }, (args: unknown, ctx: any) =>
+      cancelled.run(ctx?.mcpReq?.signal, () => handler(args, ctx)),
+    );
   return server;
 }
 
@@ -471,10 +483,10 @@ function allow(p: any, action: Action, thing: Thing): void {
 }
 
 const project = z.string().describe('Project slug or id, as returned by taiga_projects_list (e.g. "my-project")');
-const itemRef = z.number().int().positive().describe("Number of the user story, task or issue (#12 is 12)");
-const storyRef = z.number().int().positive().describe("Number of the user story (#12 is 12)");
-const taskRef = z.number().int().positive().describe("Number of the task (#12 is 12)");
-const issueRef = z.number().int().positive().describe("Number of the issue (#12 is 12)");
+const itemRef = z.number().int().min(1).describe("Number of the user story, task or issue (#12 is 12)");
+const storyRef = z.number().int().min(1).describe("Number of the user story (#12 is 12)");
+const taskRef = z.number().int().min(1).describe("Number of the task (#12 is 12)");
+const issueRef = z.number().int().min(1).describe("Number of the issue (#12 is 12)");
 const listFilters = {
   project,
   status: z.string().optional().describe('Status name, e.g. "In progress" (see taiga_projects_get)'),
@@ -913,7 +925,7 @@ function registerTools(server: McpServer, client: TaigaClient) {
         "than page * size.",
       inputSchema: z.strictObject({
         ...listFilters,
-        userStory: z.number().int().positive().optional().describe("Only the tasks of this user story (its number)"),
+        userStory: z.number().int().min(1).optional().describe("Only the tasks of this user story (its number)"),
       }),
       outputSchema: page,
       annotations: READ,
@@ -1194,7 +1206,7 @@ const storyChanges = {
 const taskChanges = {
   ...itemChanges,
   status: z.string().optional().describe('Task status name, e.g. "In progress": the column of the board (see taiga_projects_get)'),
-  userStory: z.number().int().positive().optional().describe("Number of the user story the task belongs to"),
+  userStory: z.number().int().min(1).optional().describe("Number of the user story the task belongs to"),
   sprint: z.string().optional().describe("Sprint name, for a task without a user story. A task with a story is always in the sprint of its story"),
 };
 const issueChanges = {
@@ -1211,7 +1223,7 @@ const edits = (kind: Kind) => ({
   version: z
     .number()
     .int()
-    .positive()
+    .min(1)
     .optional()
     .describe("Version of the item as taiga_items_get gave it. Required with description or tags, which replace what is there"),
 });
@@ -1553,7 +1565,7 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
         project,
         slug: wikiSlug,
         content: z.string().describe("The complete new text of the page, Markdown"),
-        version: z.number().int().positive().describe("Version of the page as taiga_wiki_get gave it"),
+        version: z.number().int().min(1).describe("Version of the page as taiga_wiki_get gave it"),
       }),
       outputSchema: wikiShape,
       annotations: { ...WRITE, destructiveHint: true },
@@ -1823,7 +1835,7 @@ async function main() {
   }
   serveStdio(() => {
     const server = new McpServer({ name: "taiga-mcp", version: "0.4.0" }, { instructions: instructions(write, remove) });
-    registerTools(cancellable(server), client);
+    registerTools(prepared(server), client);
     if (write) {
       registerWriting(server, client, remove);
     }

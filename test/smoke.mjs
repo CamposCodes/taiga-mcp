@@ -966,6 +966,12 @@ await scenario('In full mode tools/list asks the client to ask the user on the f
   assert.ok(deleter.tools.every((t) => !t._meta || Object.keys(t._meta).every((key) => key === 'anthropic/requiresUserInteraction')))
   assert.equal(deleter.tools.find((t) => t.name === 'taiga_sprints_update').annotations.destructiveHint, true)
 })
+await scenario('No input schema carries exclusiveMinimum or the largest safe integer, and a number below 1 is still refused', async () => {
+  const schemas = JSON.stringify(deleter.tools.map((t) => t.inputSchema))
+  assert.ok(!schemas.includes('exclusiveMinimum') && !schemas.includes('9007199254740991'))
+  assert.deepEqual(deleter.tools.find((t) => t.name === 'taiga_items_get').inputSchema.properties.ref, { type: 'integer', minimum: 1, description: 'Number of the user story, task or issue (#12 is 12)' })
+  for (const ref of [0, -1]) assert.match((await d.raw('taiga_items_get', { project: 'my-project', ref })).content[0].text, /ref: Too small: expected number to be >=1/)
+})
 await scenario('docs/tools.md describes exactly the tools and the parameters that tools/list gives, in the same order', async () => {
   const documented = readFileSync('docs/tools.md', 'utf8').split(/^### `/m).slice(1).map((part) => [part.slice(0, part.indexOf('`')), [...part.matchAll(/^\| `(\w+)` \|/gm)].map((row) => row[1])])
   assert.deepEqual(documented, deleter.tools.map((t) => [t.name, Object.keys(t.inputSchema.properties ?? {})]))

@@ -43,6 +43,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- The input schemas say `minimum: 1` for numbers, with no `exclusiveMinimum` and no `maximum: 9007199254740991`,
+  which some clients and models do not take; 0 and negative numbers are still refused.
 - A configuration that stops the server sets the exit code and lets the process end by itself, where
   `process.exit(1)` could print `Assertion failed` on Windows; the code is still 1 (Node 24 and 26).
 - A request to Taiga has 30 seconds, where it had 120, below the time a client gives a tool; the file of an
