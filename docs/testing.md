@@ -181,14 +181,17 @@ Node 20 or newer. `npm run coverage` runs the scenarios itself, so in a hurry it
 | S127 | The first call of taiga_sprints_delete also shows the tasks with no user story and the issues of the sprint, and the question names them | Deleting |
 | S128 | On the 2026-07-28 revision the question goes out in the answer and the yes comes in with the call made again | Deleting |
 | S129 | A line break in a subject or a name reaches neither the question put to the user nor a line of the trail | Deleting |
-| S130 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
-| S131 | Every answer that is data said the same as text and as structured content | Limits and documents |
-| S132 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
-| S133 | manifest.json of the Claude Desktop extension names this version, the seven variables, the privacy policy and the read tools | Limits and documents |
-| S134 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
-| S135 | Every count of read, write and delete tools written in the documents is the one tools/list gives | Limits and documents |
-| S136 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
-| S137 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
+| S130 | A project read again within 30 seconds comes from memory, and a change makes it be read again | Limits and documents |
+| S131 | A 429 is asked again after the Retry-After of Taiga, a read and a write alike, and the answer comes as if nothing had happened | Limits and documents |
+| S132 | A 429 that asks for more than 10 seconds is not waited for: the error says how long, and the write is not sent again | Limits and documents |
+| S133 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
+| S134 | Every answer that is data said the same as text and as structured content | Limits and documents |
+| S135 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
+| S136 | manifest.json of the Claude Desktop extension names this version, the seven variables, the privacy policy and the read tools | Limits and documents |
+| S137 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
+| S138 | Every count of read, write and delete tools written in the documents is the one tools/list gives | Limits and documents |
+| S139 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
+| S140 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
 
 What the scenarios use, in the simulated Taiga:
 

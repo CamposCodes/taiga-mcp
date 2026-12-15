@@ -2,6 +2,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtemp, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, join, resolve as absolute, sep } from "node:path";
@@ -47,6 +48,9 @@ const COMMENTS_BUDGET = 20_000;
 const MAX_PAGES = 50;
 const MAX_CALLS_PER_MINUTE = 120;
 const DELETE_WINDOW = 10 * 60_000;
+const KEEP = 30_000;
+const RETRIES = 2;
+const MAX_WAIT = 10_000;
 
 const oneLine = (text: unknown) => String(text).replace(/\s*[\r\n]+\s*/g, " ");
 const trail = (what: string) => console.error(`taiga-mcp: ${new Date().toISOString()} ${oneLine(what)}`);
@@ -117,6 +121,7 @@ class TaigaClient {
   readonly site: string;
   readonly expiresAt: string | undefined;
   private readonly baseUrl: string;
+  private readonly kept = new Map<string, { at: number; value: unknown }>();
 
   constructor(
     url: string,
@@ -154,6 +159,17 @@ class TaigaClient {
     return this.body(await this.request("GET", path, query), `GET ${path}`);
   }
 
+  async remembered(path: string, query: Record<string, unknown> = {}): Promise<any> {
+    const key = path + JSON.stringify(query);
+    const hit = this.kept.get(key);
+    if (hit && Date.now() - hit.at < KEEP) {
+      return structuredClone(hit.value);
+    }
+    const value = await this.get(path, query);
+    this.kept.set(key, { at: Date.now(), value });
+    return structuredClone(value);
+  }
+
   async all(path: string, query: Record<string, unknown> = {}): Promise<any[]> {
     const whole = await this.request("GET", path, query, undefined, { "x-disable-pagination": "True" });
     const items = this.list(await this.body(whole, `GET ${path}`), path);
@@ -188,9 +204,14 @@ class TaigaClient {
   }
 
   async send(method: "POST" | "PATCH" | "DELETE", path: string, payload?: unknown): Promise<any> {
-    const response = await this.request(method, path, {}, payload);
-    trail(`${method} ${path} ${response.status}`);
-    return this.body(response, `${method} ${path}`);
+    this.kept.clear();
+    try {
+      const response = await this.request(method, path, {}, payload);
+      trail(`${method} ${path} ${response.status}`);
+      return await this.body(response, `${method} ${path}`);
+    } finally {
+      this.kept.clear();
+    }
   }
 
   async download(address: string): Promise<Buffer> {
@@ -219,6 +240,19 @@ class TaigaClient {
       }
     }
     const form = payload instanceof FormData;
+    for (let tries = 0; ; tries++) {
+      const response = await this.once(method, url, form, payload, extraHeaders);
+      const wait = response.status === 429 && tries < RETRIES ? waitOf(response.headers.get("retry-after"), tries) : Infinity;
+      if (wait > MAX_WAIT) {
+        return response;
+      }
+      await response.body?.cancel();
+      trail(`${method} ${path} 429, asked again in ${Math.ceil(wait / 1000)} s`);
+      await sleep(wait, undefined, { signal: cancelled.getStore() });
+    }
+  }
+
+  private once(method: string, url: URL, form: boolean, payload: unknown, extraHeaders: Record<string, string>): Promise<Response> {
     return reach(method === "GET", `Taiga API unreachable at ${this.baseUrl}`, () =>
       fetch(url, {
         method,
@@ -228,7 +262,7 @@ class TaigaClient {
           ...(payload === undefined || form ? {} : { "Content-Type": "application/json" }),
           ...extraHeaders,
         },
-        body: payload === undefined ? undefined : form ? payload : JSON.stringify(payload),
+        body: payload === undefined ? undefined : form ? (payload as FormData) : JSON.stringify(payload),
         signal: limit(TIMEOUT),
       }),
       method === "POST",
@@ -254,7 +288,15 @@ class TaigaClient {
           "the server again. Do not paste the token in the conversation: it goes in the configuration of this server.",
       );
     }
+    if (response.status === 429) {
+      const wait = Math.max(1, Math.ceil(waitOf(response.headers.get("retry-after"), RETRIES) / 1000));
+      throw Object.assign(
+        new Error(`Taiga is limiting the requests of this user (429) and refused ${what}${what.startsWith("GET ") ? "" : ", so nothing was changed"}. Wait ${wait} seconds and call again.`),
+        { status: 429 },
+      );
+    }
     if (response.status === 403) {
+      this.kept.clear();
       throw new Error(
         `Taiga refused ${what}: the current user does not have the permission for it.${what.startsWith("GET ") ? "" : " Nothing was changed."} ` +
           `taiga_projects_get shows what the user may do in a project (myPermissions). ${ASK}`,
@@ -269,6 +311,12 @@ class TaigaClient {
     }
     return data;
   }
+}
+
+function waitOf(header: string | null, tries: number): number {
+  const value = header?.trim() ?? "";
+  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : value ? Date.parse(value) - Date.now() : 1000 * 2 ** tries;
+  return Number.isFinite(ms) ? Math.max(0, ms) : 1000 * 2 ** tries;
 }
 
 function expiryOf(token: string): string | undefined {
@@ -357,7 +405,7 @@ const plain = (name: unknown) => String(name).replace(/[\p{Cc}\p{Cf}]/gu, "");
 
 async function loadProject(client: TaigaClient, project: string): Promise<any> {
   try {
-    return await (/^\d+$/.test(project) ? client.get(`/projects/${project}`) : client.get("/projects/by_slug", { slug: project }));
+    return await (/^\d+$/.test(project) ? client.remembered(`/projects/${project}`) : client.remembered("/projects/by_slug", { slug: project }));
   } catch (error) {
     if (missing(error)) {
       throw new Error(`Unknown project "${oneLine(project)}": taiga_projects_list gives the slugs.`);

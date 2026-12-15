@@ -63,6 +63,7 @@ const bigTasks = Array.from({ length: 201 }, (_, n) => ({ ...task, id: 3000 + n,
 const bigHistory = Array.from({ length: 1001 }, (_, n) => ({ created_at: '2026-10-09T15:30:00Z', user: { username: 'ana' }, comment: '', delete_comment_date: null, values_diff: { status: [String(n), String(n + 1)] } }))
 const bigAttachments = Array.from({ length: 2500 }, (_, n) => ({ id: 20000 + n, name: `anexo-${n + 1}.txt`, size: 1, url: 'http://127.0.0.1/media/notas.txt', description: '', is_deprecated: false, created_date: '2026-10-01T12:00:00Z' }))
 let ignoreDisablePagination = false
+const throttle = []
 let sprintStories = 1
 let currentSprints = []
 let sprintLoose = false
@@ -217,6 +218,8 @@ const fake = createServer(async (req, res) => {
   if (req.headers.authorization === 'Bearer slow') return setTimeout(() => res.destroyed || reply(answer(401, { _error_message: 'no' })), 15_000).unref()
   if (![`Bearer ${jwt}`, 'Bearer good', 'Bearer plain'].includes(req.headers.authorization)) return reply(answer(401, { _error_message: 'no' }))
   if (req.method !== 'GET' && (body?.project === 34 || String(body).includes('name="project"\r\n\r\n34'))) return reply(answer(403, { _error_message: 'You do not have permission to perform this action.' }))
+  const held = throttle.findIndex((t) => t.method === req.method)
+  if (held >= 0) return reply(answer(429, { detail: 'Request was throttled.' }, throttle.splice(held, 1)[0].headers))
   const route = routes[`${req.method} ${url.pathname.replace('/api/v1', '')}`]
   const data = route ? route(req.method === 'GET' ? url.searchParams : body, req) : answer(404, { _error_message: 'not found' })
   reply(data?.answer ? data : answer(200, data))
@@ -523,7 +526,9 @@ await scenario('Without project, assignee "me" lists the items of the current us
   const mine = await s.call('taiga_tasks_list', { assignee: 'me', closed: false })
   assert.deepEqual(mine.items.map((item) => [item.project, item.ref, item.status]), [['my-project', 13, 'Em andamento'], ['locked-project', 30, 'A fazer'], ['locked-project', 31, 'Em andamento']])
   assert.deepEqual(seen.slice(before).find((r) => r.path === '/api/v1/tasks').query, { assigned_to: '9', status__is_closed: 'false', page: '1', page_size: '50' })
-  assert.deepEqual(seen.slice(before).filter((r) => r.path.startsWith('/api/v1/projects/')).map((r) => r.path), ['/api/v1/projects/32', '/api/v1/projects/33'])
+  const projectReads = seen.slice(before).filter((r) => r.path.startsWith('/api/v1/projects/')).map((r) => r.path)
+  assert.ok(projectReads.includes('/api/v1/projects/33'), String(projectReads))
+  assert.equal(new Set(projectReads).size, projectReads.length, String(projectReads))
   await s.call('taiga_userstories_list', { assignee: 'ME' })
   assert.equal(seen.at(-1).path === '/api/v1/userstories' ? seen.at(-1).query.assigned_users : seen.filter((r) => r.path === '/api/v1/userstories').at(-1).query.assigned_users, '9')
 })
@@ -782,12 +787,12 @@ await scenario('The history names the fields as the tools do, and leaves out the
 })
 await scenario('A read that does not get through is sent once more, and answers as if nothing had happened', async () => {
   drop.GET = 1
-  assert.equal((await s.call('taiga_projects_get', { project: 'my-project' })).slug, 'my-project')
+  assert.equal((await s.call('taiga_wiki_get', { project: 'my-project', slug: 'home' })).slug, 'home')
   assert.equal(drop.GET, 0)
 })
 await scenario('When the second try fails too, the error says that Taiga cannot be reached and what to tell the user', async () => {
   drop.GET = 2
-  assert.match((await s.call('taiga_projects_get', { project: 'my-project' })).error, /^Taiga API unreachable at http:\/\/127\.0\.0\.1:\d+\/api\/v1: fetch failed: .+\. A second try failed too\. Tell the user that this server cannot reach Taiga right now, so its tools will not work until it can: .+ start this server again in the client\.$/)
+  assert.match((await s.call('taiga_wiki_get', { project: 'my-project', slug: 'home' })).error, /^Taiga API unreachable at http:\/\/127\.0\.0\.1:\d+\/api\/v1: fetch failed: .+\. A second try failed too\. Tell the user that this server cannot reach Taiga right now, so its tools will not work until it can: .+ start this server again in the client\.$/)
   assert.equal(drop.GET, 0)
   assert.match(s.stderr(), /Z tool error: Taiga API unreachable at /)
   assert.equal((await s.call('taiga_projects_get', { project: 'my-project' })).slug, 'my-project')
@@ -1581,6 +1586,46 @@ await scenario('A line break in a subject or a name reaches neither the question
 })
 rmSync(smoke, { recursive: true })
 
+await scenario('A project read again within 30 seconds comes from memory, and a change makes it be read again', async () => {
+  const c = start('good', { TAIGA_WRITE: '1' })
+  await c.open()
+  const asked = () => seen.filter((r) => r.method === 'GET' && r.path.endsWith('/projects/by_slug')).length
+  const before = asked()
+  const first = await c.call('taiga_projects_get', { project: 'my-project' })
+  assert.deepEqual(await c.call('taiga_projects_get', { project: 'my-project' }), first)
+  assert.equal(asked() - before, 1)
+  assert.equal((await c.call('taiga_issues_create', { project: 'my-project', subject: 'Memória' })).ref, 17)
+  assert.equal(asked() - before, 1)
+  await c.call('taiga_projects_get', { project: 'my-project' })
+  assert.equal(asked() - before, 2)
+  await c.stop()
+})
+await scenario('A 429 is asked again after the Retry-After of Taiga, a read and a write alike, and the answer comes as if nothing had happened', async () => {
+  const c = start('good', { TAIGA_WRITE: '1' })
+  await c.open()
+  throttle.push({ method: 'GET', headers: { 'Retry-After': '1' } })
+  const began = Date.now()
+  assert.equal((await c.call('taiga_wiki_get', { project: 'my-project', slug: 'home' })).slug, 'home')
+  assert.ok(Date.now() - began >= 900, String(Date.now() - began))
+  assert.match(c.stderr(), /GET \/projects\/by_slug 429, asked again in 1 s/)
+  throttle.push({ method: 'POST', headers: { 'Retry-After': '0' } })
+  const from = seen.length
+  assert.equal((await c.call('taiga_issues_create', { project: 'my-project', subject: 'Contida' })).ref, 17)
+  assert.deepEqual(sent(from).map((r) => r.path), ['/api/v1/issues', '/api/v1/issues'])
+  await c.stop()
+})
+await scenario('A 429 that asks for more than 10 seconds is not waited for: the error says how long, and the write is not sent again', async () => {
+  const c = start('good', { TAIGA_WRITE: '1' })
+  await c.open()
+  throttle.push({ method: 'POST', headers: { 'Retry-After': '120' } })
+  const from = seen.length
+  assert.equal((await c.call('taiga_issues_create', { project: 'my-project', subject: 'Barrada' })).error, 'Taiga is limiting the requests of this user (429) and refused POST /issues, so nothing was changed. Wait 120 seconds and call again.')
+  assert.equal(sent(from).length, 1)
+  throttle.push({ method: 'GET', headers: {} }, { method: 'GET', headers: {} }, { method: 'GET', headers: {} })
+  assert.match((await c.call('taiga_wiki_get', { project: 'my-project', slug: 'home' })).error, /^Taiga is limiting the requests of this user \(429\) and refused GET \/projects\/by_slug\. Wait 4 seconds and call again\.$/)
+  assert.equal(throttle.length, 0)
+  await c.stop()
+})
 await scenario('A burst of calls is cut at the limit, and the refusal says how long to wait', async () => {
   const r = start('good')
   await r.open()
