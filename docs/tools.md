@@ -755,6 +755,8 @@ sprint. A comment can go alone or with the changes.
 | `sprint` | string | no | Sprint name, or "backlog" for no sprint |
 | `blocked` | string | no | Why the user story is blocked, which blocks it; "none" unblocks it |
 | `comment` | string | no | Comment to leave on the user story, Markdown |
+| `tagsAdd` | array of strings | no | Tags to add to the ones it has. Needs no version. Not with tags |
+| `tagsRemove` | array of strings | no | Tags to take off, whatever the case. Needs no version. Not with tags |
 | `version` | integer, 1 or more | no | Version of the item as taiga_items_get gave it. Required with description or tags, which replace what is there |
 
 ```json
@@ -857,6 +859,8 @@ go alone or with the changes.
 | `sprint` | string | no | Sprint name, for a task without a user story. A task with a story is always in the sprint of its story |
 | `blocked` | string | no | Why the task is blocked, which blocks it; "none" unblocks it |
 | `comment` | string | no | Comment to leave on the task, Markdown |
+| `tagsAdd` | array of strings | no | Tags to add to the ones it has. Needs no version. Not with tags |
+| `tagsRemove` | array of strings | no | Tags to take off, whatever the case. Needs no version. Not with tags |
 | `version` | integer, 1 or more | no | Version of the item as taiga_items_get gave it. Required with description or tags, which replace what is there |
 
 ```json
@@ -972,6 +976,8 @@ taiga_items_get gave. Moving it is giving the new status, or the sprint it goes 
 | `priority` | string | no | Priority name, e.g. "High" (see taiga_projects_get) |
 | `blocked` | string | no | Why the issue is blocked, which blocks it; "none" unblocks it |
 | `comment` | string | no | Comment to leave on the issue, Markdown |
+| `tagsAdd` | array of strings | no | Tags to add to the ones it has. Needs no version. Not with tags |
+| `tagsRemove` | array of strings | no | Tags to take off, whatever the case. Needs no version. Not with tags |
 | `version` | integer, 1 or more | no | Version of the item as taiga_items_get gave it. Required with description or tags, which replace what is there |
 
 ```json

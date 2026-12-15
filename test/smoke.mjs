@@ -763,6 +763,17 @@ await scenario('A refusal for an old version does not give the current version, 
   assert.equal(seen.findLast((r) => r.method === 'PATCH').body.version, 2)
   assert.equal(editedPage.version, 3)
 })
+await scenario('tagsAdd and tagsRemove change the tags it has without a version, and are refused next to tags', async () => {
+  await w.call('taiga_userstories_update', { project: 'my-project', ref: 12, tagsAdd: ['novo', 'API', 'Novo'], tagsRemove: [] })
+  assert.deepEqual(seen.at(-1).body, { version: 4, tags: ['api', 'novo'] })
+  await w.call('taiga_userstories_update', { project: 'my-project', ref: 12, tagsRemove: ['API'] })
+  assert.deepEqual(seen.at(-1).body, { version: 4, tags: [] })
+  await w.call('taiga_tasks_update', { project: 'my-project', ref: 13, tagsAdd: ['x'], comment: 'marcado' })
+  assert.deepEqual(seen.at(-1).body, { version: 7, tags: ['x'], comment: 'marcado' })
+  const before = seen.length
+  assert.equal((await w.call('taiga_issues_update', { project: 'my-project', ref: 14, tags: ['a'], tagsAdd: ['b'], version: 2 })).error, 'Give tags, which replaces the whole list, or tagsAdd and tagsRemove, which change it: not both.')
+  assert.deepEqual(sent(before), [])
+})
 await scenario('taiga_issues_create and taiga_issues_update take type, severity and priority by name', async () => {
   const bug = await w.call('taiga_issues_create', { project: 'my-project', subject: 'Falha', description: 'não abre', issueType: 'Bug', severity: 'normal', priority: 'Alta', assignee: 'ana' })
   assert.equal(`${seen.at(-1).method} ${seen.at(-1).path}`, 'POST /api/v1/issues')

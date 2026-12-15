@@ -21,6 +21,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- `tagsAdd` and `tagsRemove` in the three edits: the server reads the tags the item has, changes them and sends
+  them with the version it read, so the model gives no `version`. With `tags` they are refused.
 - Shortcuts of speech in the filters of the three lists: `assignee: "me"` is the current user (a member called
   `me` still wins), and `sprint: "current"` is the one open sprint that includes today; with none or more than
   one the error lists the open sprints. `taiga_sprints_list` marks that sprint with `current: true`.

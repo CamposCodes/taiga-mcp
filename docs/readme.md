@@ -439,6 +439,8 @@ fails when the two differ. Example calls, example answers and errors of each too
     - `sprint` (string, optional): Sprint name, or "backlog" for no sprint
     - `blocked` (string, optional): Why the user story is blocked, which blocks it; "none" unblocks it
     - `comment` (string, optional): Comment to leave on the user story, Markdown
+    - `tagsAdd` (list of string, optional): Tags to add to the ones it has. Needs no version. Not with tags
+    - `tagsRemove` (list of string, optional): Tags to take off, whatever the case. Needs no version. Not with tags
     - `version` (integer, optional): Version of the item as taiga_items_get gave it. Required with description or tags, which replace what is there
   - Read-only: **false**
   - Destructive: **true**
@@ -472,6 +474,8 @@ fails when the two differ. Example calls, example answers and errors of each too
     - `sprint` (string, optional): Sprint name, for a task without a user story. A task with a story is always in the sprint of its story
     - `blocked` (string, optional): Why the task is blocked, which blocks it; "none" unblocks it
     - `comment` (string, optional): Comment to leave on the task, Markdown
+    - `tagsAdd` (list of string, optional): Tags to add to the ones it has. Needs no version. Not with tags
+    - `tagsRemove` (list of string, optional): Tags to take off, whatever the case. Needs no version. Not with tags
     - `version` (integer, optional): Version of the item as taiga_items_get gave it. Required with description or tags, which replace what is there
   - Read-only: **false**
   - Destructive: **true**
@@ -509,6 +513,8 @@ fails when the two differ. Example calls, example answers and errors of each too
     - `priority` (string, optional): Priority name, e.g. "High" (see taiga_projects_get)
     - `blocked` (string, optional): Why the issue is blocked, which blocks it; "none" unblocks it
     - `comment` (string, optional): Comment to leave on the issue, Markdown
+    - `tagsAdd` (list of string, optional): Tags to add to the ones it has. Needs no version. Not with tags
+    - `tagsRemove` (list of string, optional): Tags to take off, whatever the case. Needs no version. Not with tags
     - `version` (integer, optional): Version of the item as taiga_items_get gave it. Required with description or tags, which replace what is there
   - Read-only: **false**
   - Destructive: **true**

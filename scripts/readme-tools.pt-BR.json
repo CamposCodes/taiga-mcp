@@ -1,4 +1,6 @@
 {
+  "Tags to add to the ones it has. Needs no version. Not with tags": "Etiquetas a somar às que o item tem. Não precisa de version. Não junto com tags",
+  "Tags to take off, whatever the case. Needs no version. Not with tags": "Etiquetas a tirar, sem diferenciar maiúsculas. Não precisa de version. Não junto com tags",
   "Current user": "Usuário atual",
   "The Taiga user this server reads as.": "O usuário do Taiga em nome de quem este servidor lê.",
   "List projects": "Listar projetos",

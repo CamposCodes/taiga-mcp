@@ -449,6 +449,8 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
     - `sprint` (string, opcional): Nome da sprint, ou "backlog" para nenhuma sprint
     - `blocked` (string, opcional): Por que a história de usuário está bloqueada, o que a bloqueia; "none" desbloqueia
     - `comment` (string, opcional): Comentário a deixar na história de usuário, em Markdown
+    - `tagsAdd` (lista de string, opcional): Etiquetas a somar às que o item tem. Não precisa de version. Não junto com tags
+    - `tagsRemove` (lista de string, opcional): Etiquetas a tirar, sem diferenciar maiúsculas. Não precisa de version. Não junto com tags
     - `version` (integer, opcional): Versão do item, como taiga_items_get devolveu. Obrigatória com description ou tags, que substituem o que existe
   - Somente leitura: **false**
   - Destrutiva: **true**
@@ -482,6 +484,8 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
     - `sprint` (string, opcional): Nome da sprint, para uma tarefa sem história de usuário. Uma tarefa com história fica sempre na sprint da história
     - `blocked` (string, opcional): Por que a tarefa está bloqueada, o que a bloqueia; "none" desbloqueia
     - `comment` (string, opcional): Comentário a deixar na tarefa, em Markdown
+    - `tagsAdd` (lista de string, opcional): Etiquetas a somar às que o item tem. Não precisa de version. Não junto com tags
+    - `tagsRemove` (lista de string, opcional): Etiquetas a tirar, sem diferenciar maiúsculas. Não precisa de version. Não junto com tags
     - `version` (integer, opcional): Versão do item, como taiga_items_get devolveu. Obrigatória com description ou tags, que substituem o que existe
   - Somente leitura: **false**
   - Destrutiva: **true**
@@ -519,6 +523,8 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
     - `priority` (string, opcional): Nome da prioridade, por exemplo "High" (veja taiga_projects_get)
     - `blocked` (string, opcional): Por que o problema está bloqueado, o que o bloqueia; "none" desbloqueia
     - `comment` (string, opcional): Comentário a deixar no problema, em Markdown
+    - `tagsAdd` (lista de string, opcional): Etiquetas a somar às que o item tem. Não precisa de version. Não junto com tags
+    - `tagsRemove` (lista de string, opcional): Etiquetas a tirar, sem diferenciar maiúsculas. Não precisa de version. Não junto com tags
     - `version` (integer, opcional): Versão do item, como taiga_items_get devolveu. Obrigatória com description ou tags, que substituem o que existe
   - Somente leitura: **false**
   - Destrutiva: **true**

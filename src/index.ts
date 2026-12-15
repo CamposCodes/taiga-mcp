@@ -1283,6 +1283,8 @@ const issueChanges = {
 const edits = (kind: Kind) => ({
   blocked: z.string().optional().describe(`Why ${KINDS[kind].a.replace(/^an? /, "the ")} is blocked, which blocks it; "none" unblocks it`),
   comment: z.string().optional().describe(`Comment to leave on ${KINDS[kind].a.replace(/^an? /, "the ")}, Markdown`),
+  tagsAdd: z.array(z.string()).optional().describe("Tags to add to the ones it has. Needs no version. Not with tags"),
+  tagsRemove: z.array(z.string()).optional().describe("Tags to take off, whatever the case. Needs no version. Not with tags"),
   version: z
     .number()
     .int()
@@ -1353,9 +1355,13 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
     run(async () => {
       const p = await loadProject(client, args.project);
       const id = await idOf(client, p, args.ref, kind);
-      const fields = await fieldsOf(client, p, kind, args);
-      const given = Object.keys(fields).filter((name) => (fields as Record<string, unknown>)[name] !== undefined);
-      if (!given.length) {
+      const adjusting = args.tagsAdd !== undefined || args.tagsRemove !== undefined;
+      if (adjusting && args.tags !== undefined) {
+        throw new Error("Give tags, which replaces the whole list, or tagsAdd and tagsRemove, which change it: not both.");
+      }
+      const fields: Record<string, unknown> = await fieldsOf(client, p, kind, args);
+      const given = Object.keys(fields).filter((name) => fields[name] !== undefined);
+      if (!given.length && !adjusting) {
         throw new Error("Nothing to change: give at least one field.");
       }
       if (!(given.length === 1 && given[0] === "comment" && can(p, `comment_${kind}`))) {
@@ -1367,7 +1373,12 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
             "version, so that a change somebody made in the meantime is not lost.",
         );
       }
-      const { version } = await client.get(`/${KINDS[kind].path}/${id}`);
+      const { version, tags } = await client.get(`/${KINDS[kind].path}/${id}`);
+      if (adjusting) {
+        const removed = (name: string) => (args.tagsRemove ?? []).some((gone: string) => same(gone, name));
+        const kept = (tags ?? []).map((tag: unknown) => String(Array.isArray(tag) ? tag[0] : tag)).filter((name: string) => !removed(name));
+        fields.tags = [...kept, ...(args.tagsAdd ?? []).filter((name: string, i: number, all: string[]) => !kept.some((had: string) => same(had, name)) && all.findIndex((other) => same(other, name)) === i)];
+      }
       if (args.version !== undefined && args.version !== version) {
         throw new Error(
           `#${args.ref} changed since you read it (you sent version ${args.version}). Read it again with ` +
