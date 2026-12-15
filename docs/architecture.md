@@ -389,12 +389,13 @@ its log of the server, so the trail lasts as long as that log.
 | `GET /userstories/attachments`, `GET /tasks/attachments`, `GET /issues/attachments` | `taiga_items_get`, `taiga_attachments_get` |
 | `GET /history/userstory/<id>`, `GET /history/task/<id>`, `GET /history/issue/<id>` | `taiga_items_get` with `include` |
 | `GET /search` | `taiga_search` |
-| `GET /epics`, `GET /epics/by_ref` | `taiga_epics_list`, `taiga_epics_get` |
-| `GET /userstories?epic=<id>` | the user stories of an epic, in `taiga_epics_get` |
+| `GET /epics`, `GET /epics/by_ref`, `GET /epics/<id>` | `taiga_epics_list`, `taiga_epics_get`, and the version read of `taiga_epics_update` |
+| `GET /userstories?epic=<id>` | the user stories of an epic, in `taiga_epics_get` and the two tools that write epics |
 | `GET /history/epic/<id>` | `taiga_epics_get` with `include` |
 | `POST /userstories`, `PATCH /userstories/<id>` | `taiga_userstories_create`, `taiga_userstories_update` |
 | `POST /tasks`, `PATCH /tasks/<id>` | `taiga_tasks_create`, `taiga_tasks_update` |
 | `POST /issues`, `PATCH /issues/<id>` | `taiga_issues_create`, `taiga_issues_update` |
+| `POST /epics`, `PATCH /epics/<id>` | `taiga_epics_create`, `taiga_epics_update` |
 | `POST /userstories/attachments`, `POST /tasks/attachments`, `POST /issues/attachments` | `taiga_attachments_add` |
 | `DELETE /userstories/<id>`, `DELETE /tasks/<id>`, `DELETE /issues/<id>` | `taiga_items_delete`, on its second call |
 

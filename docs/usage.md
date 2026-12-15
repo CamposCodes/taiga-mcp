@@ -42,6 +42,8 @@ flowchart LR
         tupdate["taiga_tasks_update"]
         icreate["taiga_issues_create"]
         iupdate["taiga_issues_update"]
+        ecreate["taiga_epics_create"]
+        eupdate["taiga_epics_update"]
         screate["taiga_sprints_create"]
         supdate["taiga_sprints_update"]
         wcreate["taiga_wiki_create"]
@@ -67,7 +69,7 @@ flowchart LR
 | One item | `taiga_items_get`, `taiga_attachments_get`, `taiga_search` | Everything about an item, the content of its files, and search by words |
 | Epics | `taiga_epics_list`, `taiga_epics_get` | The epics of a project, and one with the user stories it groups |
 | Wiki | `taiga_wiki_list`, `taiga_wiki_get` | The pages of the wiki and the text of one |
-| Writing | `taiga_userstories_create`, `taiga_userstories_update`, `taiga_tasks_create`, `taiga_tasks_update`, `taiga_issues_create`, `taiga_issues_update`, `taiga_sprints_create`, `taiga_sprints_update`, `taiga_wiki_create`, `taiga_wiki_update`, `taiga_attachments_add` | Create, edit and move a user story, a task or an issue, attach a file to one, create and change a sprint, and create a wiki page or replace its text |
+| Writing | `taiga_userstories_create`, `taiga_userstories_update`, `taiga_tasks_create`, `taiga_tasks_update`, `taiga_issues_create`, `taiga_issues_update`, `taiga_epics_create`, `taiga_epics_update`, `taiga_sprints_create`, `taiga_sprints_update`, `taiga_wiki_create`, `taiga_wiki_update`, `taiga_attachments_add` | Create, edit and move a user story, a task or an issue, attach a file to one, create and edit an epic, create and change a sprint, and create a wiki page or replace its text |
 | Deleting | `taiga_items_delete`, `taiga_sprints_delete`, `taiga_wiki_delete` | Delete a user story, a task, an issue, a sprint or a wiki page, in two calls |
 
 Parameters, example answers and errors of each tool are in [docs/tools.md](tools.md).
@@ -253,11 +255,14 @@ Example requests:
 An epic groups user stories, of one project or of several. `taiga_epics_list` gives the epics of a project, one
 line each with how many user stories each groups, and `taiga_epics_get` reads one by its number, with its
 description and the user stories of the project in it. `taiga_items_get` on a user story gives the epics it is in.
+With `TAIGA_WRITE=1`, `taiga_epics_create` makes one and `taiga_epics_update` changes its fields. A description or the tags need the `version` that
+`taiga_epics_get` gave, as for the other items. Epics are not deleted through this server.
 
 Example requests:
 
 - "Which epics of my-project are still open, and how many user stories does each have?"
-- "Which user stories are in epic #30, and which of them are still open?"
+- "Create the epic Cadastro in my-project, in the color #A5694F."
+- "Close epic #30 and say in a comment why."
 
 ### Wiki pages
 

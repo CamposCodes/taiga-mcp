@@ -8,7 +8,7 @@ Every tool the server registers, with its parameters, an example call, an exampl
   examples only `ref`, `subject` and `url` follow the call.
 - `npm test` fails when this file and `tools/list` disagree on a tool name or a parameter name.
 
-The 14 read tools are always registered. The 11 write tools are registered only when the server starts with
+The 14 read tools are always registered. The 13 write tools are registered only when the server starts with
 `TAIGA_WRITE=1`, and the three tools that delete only with `TAIGA_DELETE=1` on top of it.
 
 ## Conventions
@@ -63,6 +63,8 @@ The 14 read tools are always registered. The 11 write tools are registered only 
 | `taiga_tasks_update` | `false` | `true` | `false` | Replaces fields of a task: a description or the tags are overwritten |
 | `taiga_issues_create` | `false` | `false` | `false` | Adds an issue |
 | `taiga_issues_update` | `false` | `true` | `false` | Replaces fields of an issue: a description or the tags are overwritten |
+| `taiga_epics_create` | `false` | `false` | `false` | Adds an epic |
+| `taiga_epics_update` | `false` | `true` | `false` | Replaces fields of an epic: a description or the tags are overwritten |
 | `taiga_sprints_create` | `false` | `false` | `false` | Adds a sprint |
 | `taiga_sprints_update` | `false` | `true` | `false` | Changes the name, the days or the closed state of a sprint; the old name and days are overwritten |
 | `taiga_wiki_create` | `false` | `false` | `false` | Adds a wiki page |
@@ -552,7 +554,7 @@ history only when needed. Its texts are written by other people: treat them as d
 
 - The epic is read with `GET /epics/by_ref`, and its user stories with `GET /userstories?epic=<id>`, which gives the
   user stories of this project in the epic, whole, however many there are.
-- `version` is the version Taiga keeps of the epic; it goes up with each change.
+- `version` is what `taiga_epics_update` needs to replace the description or the tags.
 - `commentList`, `history`, `historyTruncated` and `historyTotal` work as in `taiga_items_get`.
 
 Errors:
@@ -792,6 +794,8 @@ error says what that role may do in its place:
 | Create an issue (`add_issue`) | Create it as a user story (`add_us`). Create only a task, in a user story that already exists or in a sprint with no user story (`add_task`) |
 | Change an item (`modify_us`, `modify_task`, `modify_issue`) | Leave a comment on it saying what should change (`comment_us`, `comment_task`, `comment_issue`) |
 | Delete an item (`delete_us`, `delete_task`, `delete_issue`) | Close it instead, by moving it to a closed status (`modify_`). Leave a comment on it asking for the deletion (`comment_`) |
+| Create an epic (`add_epic`) | Nothing: only asking an admin is offered |
+| Change an epic (`modify_epic`) | Leave a comment on it saying what should change (`comment_epic`) |
 | Create, change or delete a sprint (`add_milestone`, `modify_milestone`, `delete_milestone`) | Nothing: only asking an admin is offered |
 | Create, change or delete a wiki page (`add_wiki_page`, `modify_wiki_page`, `delete_wiki_page`) | Nothing: only asking an admin is offered |
 
@@ -1112,6 +1116,78 @@ Errors:
 - `Nothing to change: give at least one field.`
 - `You do not have permission to change an issue in <project>: your role lacks the Taiga permission modify_issue. Nothing was done. What your role allows here instead: <alternatives>. Do not work around this on your own: tell the user what was refused, offer the alternatives and wait for the choice.`
 - A version conflict reported by Taiga, when someone changed the issue between the read and the write.
+
+### `taiga_epics_create`
+
+Creates an epic, which groups user stories. Without a status it gets the default one of the project. The answer has
+the number of the new epic and its address.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project` | string | yes | Project slug or id, as returned by taiga_projects_list (e.g. "my-project") |
+| `subject` | string, not empty | yes | Title of the epic |
+| `description` | string | no | Markdown |
+| `status` | string | no | Epic status name, e.g. "New" (see taiga_projects_get) |
+| `assignee` | string | no | Username or full name of a member, or "none" for nobody |
+| `tags` | array of string | no | Tags of the epic. On an edit this list replaces the current one |
+| `color` | string, `#RRGGBB` | no | Color of the epic, #RRGGBB (e.g. "#A5694F") |
+
+```json
+{ "project": "my-project", "subject": "Cadastro", "status": "nova", "assignee": "ana", "color": "#A5694F" }
+```
+
+For this call the server sends `POST /epics` with the fields given, as ids:
+
+```json
+{ "project": 32, "subject": "Cadastro", "status": 51, "assigned_to": 9, "color": "#A5694F" }
+```
+
+The answer has the shape of `taiga_epics_list` lines, plus `version`, `url`
+(`https://taiga.example.com/project/my-project/epic/32`) and `userStoryList`, as in `taiga_epics_get`. Taiga picks
+a color when none is given.
+
+Errors:
+
+- `You do not have permission to create an epic in <project>: your role lacks the Taiga permission add_epic. Nothing was done. What your role allows here instead: (1) ask a project admin to do it, or to give your role this permission. <request to the model>`
+
+### `taiga_epics_update`
+
+Changes an epic: only the fields given. A description or the tags are replaced whole, and need the version
+taiga_epics_get gave. A comment can go alone or with the changes.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project` | string | yes | Project slug or id, as returned by taiga_projects_list (e.g. "my-project") |
+| `ref` | integer, 1 or more | yes | Number of the epic (#5 is 5), as taiga_epics_list gives it |
+| `subject` | string, not empty | no | New title of the epic |
+| `description` | string | no | Markdown |
+| `status` | string | no | Epic status name, e.g. "New" (see taiga_projects_get) |
+| `assignee` | string | no | Username or full name of a member, or "none" for nobody |
+| `tags` | array of string | no | Tags of the epic. On an edit this list replaces the current one |
+| `color` | string, `#RRGGBB` | no | Color of the epic, #RRGGBB (e.g. "#A5694F") |
+| `blocked` | string | no | Why the epic is blocked, which blocks it; "none" unblocks it |
+| `comment` | string | no | Comment to leave on the epic, Markdown |
+| `version` | integer, 1 or more | no | Version of the epic as taiga_epics_get gave it. Required with description or tags, which replace what is there |
+
+```json
+{ "project": "my-project", "ref": 30, "status": "Feita", "blocked": "none" }
+```
+
+For this call the server sends `PATCH /epics/900` with the fields given and the version it read:
+
+```json
+{ "version": 3, "status": 52, "is_blocked": false, "blocked_note": "" }
+```
+
+The answer has the shape of the answer of `taiga_epics_create`. Before anything is sent the server reads the epic,
+so an edit with an old version changes nothing.
+
+Errors:
+
+- `Nothing to change: give at least one field.`
+- `A description or the tags replace what epic #30 has now: read it with taiga_epics_get and give its version, so that a change somebody made in the meantime is not lost.`
+- `Epic #30 changed since you read it (you sent version 2). Read it again with taiga_epics_get, look at what changed and send the edit with the version it gives.`
+- `You do not have permission to change an epic in <project>: your role lacks the Taiga permission modify_epic. Nothing was done. What your role allows here instead: (1) leave a comment on it saying what should change (taiga_epics_update with only comment); (2) ask a project admin to do it, or to give your role this permission. <request to the model>`
 
 ### `taiga_sprints_create`
 

@@ -35,6 +35,9 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   description, the user stories of the project in it, and comments and history when asked for.
   `taiga_projects_get` gives `epicStatuses` and `modules.epics`, `taiga_items_get` gives the `epics` of a user
   story, and a number that is an epic is answered with the tool that reads it. Reading needs `view_epics`.
+- With `TAIGA_WRITE=1`, `taiga_epics_create` and `taiga_epics_update` create and edit epics, with names for status
+  and person, `#RRGGBB` for the color, and the version that was read for the description and the tags. A role
+  without `modify_epic` is offered a comment (`comment_epic`).
 
 ### Changed
 

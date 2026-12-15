@@ -24,16 +24,16 @@ projetos, sprints, histórias de usuário, tarefas, problemas, épicos e os anex
 responde perguntas como "o que está aberto na sprint atual?" ou "quais tarefas estão sem responsável?".
 
 Por padrão o servidor **só lê**: toda chamada ao Taiga é um `GET`. Iniciado com `TAIGA_WRITE=1` ele também cria,
-edita e move histórias de usuário, tarefas e problemas, anexa arquivos a eles, cria e altera sprints e escreve
-páginas da wiki. Ele só exclui quando `TAIGA_DELETE=1` também está definida, e mesmo assim em duas chamadas: a
-primeira só mostra o que seria excluído.
+edita e move histórias de usuário, tarefas e problemas, anexa arquivos a eles, cria e edita épicos, cria e altera
+sprints e escreve páginas da wiki. Ele só exclui quando `TAIGA_DELETE=1` também está definida, e mesmo assim em
+duas chamadas: a primeira só mostra o que seria excluído.
 
 Este arquivo está todo em português, com a lista de tools e os diagramas. A documentação detalhada, em `docs/`,
 está em inglês.
 
 ## Recursos
 
-- **28 tools**: 14 de leitura, 11 de escrita, 3 de exclusão.
+- **30 tools**: 14 de leitura, 13 de escrita, 3 de exclusão.
 - **Somente leitura por padrão**: escrever e excluir são duas chaves separadas, as duas desligadas.
 - **Nomes, não ids**: o modelo diz `"In progress"` ou um nome de usuário, e o servidor encontra o id.
 - **Respostas curtas**: uma linha de resumo por item, com paginação, para um quadro de centenas de itens caber
@@ -265,7 +265,7 @@ Só o nome do pacote é comprido: o comando que ele instala é `taiga-mcp`, e o 
 | `TAIGA_URL` | sim | Endereço do Taiga, com ou sem `/api/v1` no fim. Precisa começar com `https://`: só esta máquina (`localhost`, `127.0.0.1`, `[::1]`) pode ser acessada por `http://`. Um endereço com usuário, senha, consulta (`?`) ou fragmento (`#`) é recusado. Para o taiga.io use `https://api.taiga.io`: `https://tree.taiga.io` também funciona, e a API é chamada em `api.taiga.io` |
 | `TAIGA_WEB_URL` | não | Endereço que as pessoas abrem no navegador, quando não é o `TAIGA_URL`: os campos `url` de itens, sprints e páginas da wiki o usam. O token nunca vai para ele. Sem ela, o site é o `TAIGA_URL`, ou `https://tree.taiga.io` no taiga.io |
 | `TAIGA_TOKEN` | sim | Token de sessão do Taiga 6, copiado do navegador |
-| `TAIGA_WRITE` | não | `1` ou `true` registra as 11 tools de escrita. Qualquer outro valor (`yes`, `on`, `TRUE`, `0`), ou a falta dela, deixa o servidor somente leitura |
+| `TAIGA_WRITE` | não | `1` ou `true` registra as 13 tools de escrita. Qualquer outro valor (`yes`, `on`, `TRUE`, `0`), ou a falta dela, deixa o servidor somente leitura |
 | `TAIGA_DELETE` | não | `1` ou `true` registra as 3 tools de exclusão. Precisa de `TAIGA_WRITE` também ligada: sem ela o servidor não inicia |
 
 O servidor lê essas variáveis do próprio ambiente e de nenhum outro lugar. O arquivo
@@ -278,7 +278,7 @@ flowchart TD
     start(["O cliente inicia o servidor"])
     read["14 tools de leitura: sempre presentes"]
     w{"TAIGA_WRITE é 1 ou true?"}
-    write["11 tools de escrita: criar, editar, mover, anexar, sprints, wiki"]
+    write["13 tools de escrita: criar, editar, mover, anexar, épicos, sprints, wiki"]
     d{"TAIGA_DELETE é 1 ou true?"}
     del["3 tools de exclusão: mostram antes, perguntam, depois excluem"]
     ro(["Somente leitura: todo pedido ao Taiga é um GET"])
@@ -439,7 +439,7 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
 </details>
 
 <details>
-<summary><b>Tools de escrita: 11, só com TAIGA_WRITE ligada</b></summary>
+<summary><b>Tools de escrita: 13, só com TAIGA_WRITE ligada</b></summary>
 
 - **taiga_userstories_create**
   - Título: Criar uma história de usuário
@@ -540,6 +540,35 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
     - `blocked` (string, opcional): Por que o problema está bloqueado, o que o bloqueia; "none" desbloqueia
     - `comment` (string, opcional): Comentário a deixar no problema, em Markdown
     - `version` (integer, opcional): Versão do item, como taiga_items_get devolveu. Obrigatória com description ou tags, que substituem o que existe
+  - Somente leitura: **false**
+  - Destrutiva: **true**
+- **taiga_epics_create**
+  - Título: Criar um épico
+  - Descrição: Cria um épico, que agrupa histórias de usuário. Sem status, recebe o padrão do projeto. A resposta traz o número do novo épico e o endereço.
+  - Parâmetros:
+    - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
+    - `subject` (string): Título do épico
+    - `description` (string, opcional): Markdown
+    - `status` (string, opcional): Nome do status do épico, por exemplo "New" (veja taiga_projects_get)
+    - `assignee` (string, opcional): Nome de usuário ou nome completo de um membro, ou "none" para ninguém
+    - `tags` (lista de string, opcional): Tags do épico. Numa edição, esta lista substitui a atual
+    - `color` (string, opcional): Cor do épico, #RRGGBB (por exemplo "#A5694F")
+  - Somente leitura: **false**
+- **taiga_epics_update**
+  - Título: Editar um épico
+  - Descrição: Altera um épico: só os campos informados. A descrição e as tags são substituídas inteiras e exigem a versão que taiga_epics_get deu. Um comentário pode ir sozinho ou com as mudanças.
+  - Parâmetros:
+    - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
+    - `ref` (integer): Número do épico (#5 é 5), como taiga_epics_list devolve
+    - `subject` (string, opcional): Novo título do épico
+    - `description` (string, opcional): Markdown
+    - `status` (string, opcional): Nome do status do épico, por exemplo "New" (veja taiga_projects_get)
+    - `assignee` (string, opcional): Nome de usuário ou nome completo de um membro, ou "none" para ninguém
+    - `tags` (lista de string, opcional): Tags do épico. Numa edição, esta lista substitui a atual
+    - `color` (string, opcional): Cor do épico, #RRGGBB (por exemplo "#A5694F")
+    - `blocked` (string, opcional): Por que o épico está bloqueado, o que o bloqueia; "none" o desbloqueia
+    - `comment` (string, opcional): Comentário a deixar no épico, em Markdown
+    - `version` (integer, opcional): Versão do épico como taiga_epics_get devolveu. Obrigatória com description ou tags, que substituem o que existe
   - Somente leitura: **false**
   - Destrutiva: **true**
 - **taiga_sprints_create**

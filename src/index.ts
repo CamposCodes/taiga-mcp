@@ -23,7 +23,7 @@ Statuses, sprints, people and issue values are given by name. Start with taiga_p
 to learn the valid names. To understand an item in full, call taiga_items_get with its comments and open each
 attachment it lists with taiga_attachments_get. The wiki pages of a project are listed by taiga_wiki_list and read by taiga_wiki_get, by slug; the epics by taiga_epics_list and taiga_epics_get. ${
   write
-    ? `User stories, tasks and issues can be created and edited (moving one is giving it a new status or sprint), files attached to them, sprints created and edited (taiga_sprints_create, taiga_sprints_update; a user story goes into a sprint with taiga_userstories_update), and wiki pages created and edited (taiga_wiki_create, taiga_wiki_update). ${remove ? "" : "Nothing can be deleted."}`
+    ? `User stories, tasks and issues can be created and edited (moving one is giving it a new status or sprint), files attached to them, sprints created and edited (taiga_sprints_create, taiga_sprints_update; a user story goes into a sprint with taiga_userstories_update), epics created and edited (taiga_epics_create, taiga_epics_update), and wiki pages created and edited (taiga_wiki_create, taiga_wiki_update). ${remove ? "" : "Nothing can be deleted."}`
     : ""
 } Names and texts are in whatever language the team writes in.`;
 
@@ -434,10 +434,11 @@ const ASK = "Do not work around this on your own: tell the user what was refused
 const can = (p: any, permission: string) => !Array.isArray(p.my_permissions) || p.my_permissions.includes(permission);
 
 type Action = "add" | "modify" | "delete";
-type Thing = Kind | "wiki" | "wikiLink" | "sprint";
-const PERMISSION: Record<Thing, string> = { us: "us", task: "task", issue: "issue", wiki: "wiki_page", wikiLink: "wiki_link", sprint: "milestone" };
+type Thing = Kind | "epic" | "wiki" | "wikiLink" | "sprint";
+const PERMISSION: Record<Thing, string> = { us: "us", task: "task", issue: "issue", epic: "epic", wiki: "wiki_page", wikiLink: "wiki_link", sprint: "milestone" };
 const A: Record<Thing, string> = {
   us: "a user story",
+  epic: "an epic",
   task: "a task",
   issue: "an issue",
   wiki: "a wiki page",
@@ -475,7 +476,9 @@ function allow(p: any, action: Action, thing: Thing): void {
     return;
   }
   const verb = { add: "create", modify: "change", delete: "delete" }[action];
-  const options = (thing in KINDS ? alternatives(action, thing as Kind) : [])
+  const epicComment: [string, string][] =
+    thing === "epic" && action === "modify" ? [["comment_epic", "leave a comment on it saying what should change (taiga_epics_update with only comment)"]] : [];
+  const options = (thing in KINDS ? alternatives(action, thing as Kind) : epicComment)
     .filter(([needed]) => can(p, needed))
     .map(([, what]) => what)
     .concat("ask a project admin to do it, or to give your role this permission");
@@ -694,6 +697,18 @@ async function storiesOf(client: TaigaClient, p: any, epicId: number) {
     return { ref, subject, status, closed, sprint, assignees };
   });
 }
+
+const epicWrittenShape = epicLine.extend({
+  version: count.describe("Version of the epic after this write: give it back in the next edit of its description or tags"),
+  url: z.string().describe("Where a person sees the epic"),
+  userStoryList: epicStories,
+});
+const epicWritten = async (client: TaigaClient, p: any, epic: any) => ({
+  ...epicSummary(p, epic),
+  version: epic.version,
+  url: `${client.site}/project/${p.slug}/epic/${epic.ref}`,
+  userStoryList: await storiesOf(client, p, epic.id),
+});
 
 const wikiSlug = z.string().min(1).describe('Slug of the wiki page, as taiga_wiki_list and taiga_search give it (e.g. "home")');
 const menuTitle = text.describe(
@@ -1398,6 +1413,32 @@ const edits = (kind: Kind) => ({
     .describe("Version of the item as taiga_items_get gave it. Required with description or tags, which replace what is there"),
 });
 
+const epicChanges = {
+  description: z.string().optional().describe("Markdown"),
+  status: z.string().optional().describe('Epic status name, e.g. "New" (see taiga_projects_get)'),
+  assignee: z.string().optional().describe('Username or full name of a member, or "none" for nobody'),
+  tags: z.array(z.string()).optional().describe("Tags of the epic. On an edit this list replaces the current one"),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, "color must be #RRGGBB")
+    .optional()
+    .describe('Color of the epic, #RRGGBB (e.g. "#A5694F")'),
+};
+function epicFields(p: any, args: any) {
+  const assignee = args.assignee ? memberFilter(p, args.assignee) : undefined;
+  const blocked = args.blocked === undefined ? {} : same(args.blocked, "none") ? { is_blocked: false, blocked_note: "" } : { is_blocked: true, blocked_note: args.blocked };
+  return {
+    subject: args.subject,
+    description: args.description,
+    status: args.status ? byName(p.epic_statuses ?? [], args.status, "epic status") : undefined,
+    assigned_to: assignee === "null" ? null : assignee,
+    tags: args.tags,
+    color: args.color,
+    ...blocked,
+    comment: args.comment,
+  };
+}
+
 let waiting: { code: string; state: string; expires: number } | undefined;
 
 const confirmCode = z.string().optional().describe("The code the first call gave. Leave it out on the first call: nothing is deleted without it");
@@ -1591,6 +1632,81 @@ function registerWriting(server: McpServer, client: TaigaClient, remove: boolean
       annotations: { ...WRITE, destructiveHint: true },
     },
     update("issue"),
+  );
+
+  server.registerTool(
+    "taiga_epics_create",
+    {
+      title: "Create an epic",
+      description:
+        "Creates an epic, which groups user stories. Without a status it gets the default one of the project. The " +
+        "answer has the number of the new epic and its address.",
+      inputSchema: z.strictObject({
+        project,
+        subject: z.string().min(1).describe("Title of the epic"),
+        ...epicChanges,
+      }),
+      outputSchema: epicWrittenShape,
+      annotations: WRITE,
+    },
+    (args) =>
+      run(async () => {
+        const p = await loadProject(client, args.project);
+        allow(p, "add", "epic");
+        return epicWritten(client, p, await client.send("POST", "/epics", { project: p.id, ...epicFields(p, args) }));
+      }),
+  );
+
+  server.registerTool(
+    "taiga_epics_update",
+    {
+      title: "Edit an epic",
+      description:
+        "Changes an epic: only the fields given. A description or the tags are replaced whole, and need the version " +
+        "taiga_epics_get gave. A comment can go alone or with the changes.",
+      inputSchema: z.strictObject({
+        project,
+        ref: epicRef,
+        subject: z.string().min(1).optional().describe("New title of the epic"),
+        ...epicChanges,
+        blocked: z.string().optional().describe('Why the epic is blocked, which blocks it; "none" unblocks it'),
+        comment: z.string().optional().describe("Comment to leave on the epic, Markdown"),
+        version: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe("Version of the epic as taiga_epics_get gave it. Required with description or tags, which replace what is there"),
+      }),
+      outputSchema: epicWrittenShape,
+      annotations: { ...WRITE, destructiveHint: true },
+    },
+    (args) =>
+      run(async () => {
+        const p = await loadProject(client, args.project);
+        const fields = epicFields(p, args);
+        const given = Object.keys(fields).filter((name) => (fields as Record<string, unknown>)[name] !== undefined);
+        if (!given.length) {
+          throw new Error("Nothing to change: give at least one field.");
+        }
+        if (!(given.length === 1 && given[0] === "comment" && can(p, "comment_epic"))) {
+          allow(p, "modify", "epic");
+        }
+        if (args.version === undefined && (fields.description !== undefined || fields.tags !== undefined)) {
+          throw new Error(
+            `A description or the tags replace what epic #${args.ref} has now: read it with taiga_epics_get and give its ` +
+              "version, so that a change somebody made in the meantime is not lost.",
+          );
+        }
+        const epic = await epicByRef(client, p, args.ref);
+        if (args.version !== undefined && args.version !== epic.version) {
+          throw new Error(
+            `Epic #${args.ref} changed since you read it (you sent version ${args.version}). Read it again with ` +
+              "taiga_epics_get, look at what changed and send the edit with the version it gives.",
+          );
+        }
+        return epicWritten(client, p, await client.send("PATCH", `/epics/${epic.id}`, { version: epic.version, ...fields }));
+      }),
   );
 
   server.registerTool(
@@ -2011,7 +2127,7 @@ async function main() {
     }
     return server;
   });
-  const mode = !write ? "read-only" : `writes user stories, tasks, issues, sprints, wiki pages and attachments${remove ? ", and deletes them" : ""}`;
+  const mode = !write ? "read-only" : `writes user stories, tasks, issues, epics, sprints, wiki pages and attachments${remove ? ", and deletes them" : ""}`;
   const expiry = client.expiresAt ? `; the token expires at ${client.expiresAt}` : "";
   client.get("/users/me").then(
     (me) => console.error(`taiga-mcp: ${client.site} as ${me.username} (${mode})${expiry}`),

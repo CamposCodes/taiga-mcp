@@ -24,13 +24,13 @@ projects, sprints, user stories, tasks, issues, epics and their attachments in t
 in, and answers questions such as "what is open in the current sprint?" or "which tasks have nobody assigned?".
 
 By default the server **only reads**: every request to Taiga is a `GET`. Started with `TAIGA_WRITE=1` it also
-creates, edits and moves user stories, tasks and issues, attaches files to them, creates and changes sprints and
-writes wiki pages. It deletes only when `TAIGA_DELETE=1` is set as well, and then in two calls: the first only
-shows what would be deleted.
+creates, edits and moves user stories, tasks and issues, attaches files to them, creates and edits epics, creates and
+changes sprints and writes wiki pages. It deletes only when `TAIGA_DELETE=1` is set as well, and then in two
+calls: the first only shows what would be deleted.
 
 ## Features
 
-- **28 tools**: 14 to read, 11 to write, 3 to delete.
+- **30 tools**: 14 to read, 13 to write, 3 to delete.
 - **Read-only by default**: writing and deleting are two separate switches, both off.
 - **Names, not ids**: the model says `"In progress"` or a username, and the server looks the id up.
 - **Short answers**: one summary line per item, with paging, so a board of hundreds of items fits in context.
@@ -257,7 +257,7 @@ Only the name of the package is long: the command it installs is `taiga-mcp`, an
 | `TAIGA_URL` | yes | Address of the Taiga site, with or without `/api/v1` at the end. It must start with `https://`: only this machine (`localhost`, `127.0.0.1`, `[::1]`) may be reached over `http://`. An address with a user, a password, a query or a fragment in it is refused. For taiga.io give `https://api.taiga.io`: `https://tree.taiga.io` works too, and the API is asked at `api.taiga.io` |
 | `TAIGA_WEB_URL` | no | Address people open in the browser, when it is not `TAIGA_URL`: the `url` fields of items, sprints and wiki pages use it. The token never goes there. Without it the site is `TAIGA_URL`, or `https://tree.taiga.io` for taiga.io |
 | `TAIGA_TOKEN` | yes | Session token of Taiga 6, copied from the browser |
-| `TAIGA_WRITE` | no | `1` or `true` registers the 11 write tools. Any other value (`yes`, `on`, `TRUE`, `0`), or none, keeps the server read-only |
+| `TAIGA_WRITE` | no | `1` or `true` registers the 13 write tools. Any other value (`yes`, `on`, `TRUE`, `0`), or none, keeps the server read-only |
 | `TAIGA_DELETE` | no | `1` or `true` registers the 3 delete tools. It needs `TAIGA_WRITE` on as well: without it the server stops at start |
 
 The server reads these from its environment and from nowhere else. [`.env.example`](../.env.example) lists them.
@@ -269,7 +269,7 @@ flowchart TD
     start(["The client starts the server"])
     read["14 read tools: always there"]
     w{"TAIGA_WRITE is 1 or true?"}
-    write["11 write tools: create, edit, move, attach, sprints, wiki"]
+    write["13 write tools: create, edit, move, attach, epics, sprints, wiki"]
     d{"TAIGA_DELETE is 1 or true?"}
     del["3 delete tools: show first, ask, then delete"]
     ro(["Read-only: every request to Taiga is a GET"])
@@ -429,7 +429,7 @@ fails when the two differ. Example calls, example answers and errors of each too
 </details>
 
 <details>
-<summary><b>Write tools: 11, only with TAIGA_WRITE on</b></summary>
+<summary><b>Write tools: 13, only with TAIGA_WRITE on</b></summary>
 
 - **taiga_userstories_create**
   - Title: Create a user story
@@ -530,6 +530,35 @@ fails when the two differ. Example calls, example answers and errors of each too
     - `blocked` (string, optional): Why the issue is blocked, which blocks it; "none" unblocks it
     - `comment` (string, optional): Comment to leave on the issue, Markdown
     - `version` (integer, optional): Version of the item as taiga_items_get gave it. Required with description or tags, which replace what is there
+  - Read-only: **false**
+  - Destructive: **true**
+- **taiga_epics_create**
+  - Title: Create an epic
+  - Description: Creates an epic, which groups user stories. Without a status it gets the default one of the project. The answer has the number of the new epic and its address.
+  - Parameters:
+    - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
+    - `subject` (string): Title of the epic
+    - `description` (string, optional): Markdown
+    - `status` (string, optional): Epic status name, e.g. "New" (see taiga_projects_get)
+    - `assignee` (string, optional): Username or full name of a member, or "none" for nobody
+    - `tags` (list of string, optional): Tags of the epic. On an edit this list replaces the current one
+    - `color` (string, optional): Color of the epic, #RRGGBB (e.g. "#A5694F")
+  - Read-only: **false**
+- **taiga_epics_update**
+  - Title: Edit an epic
+  - Description: Changes an epic: only the fields given. A description or the tags are replaced whole, and need the version taiga_epics_get gave. A comment can go alone or with the changes.
+  - Parameters:
+    - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
+    - `ref` (integer): Number of the epic (#5 is 5), as taiga_epics_list gives it
+    - `subject` (string, optional): New title of the epic
+    - `description` (string, optional): Markdown
+    - `status` (string, optional): Epic status name, e.g. "New" (see taiga_projects_get)
+    - `assignee` (string, optional): Username or full name of a member, or "none" for nobody
+    - `tags` (list of string, optional): Tags of the epic. On an edit this list replaces the current one
+    - `color` (string, optional): Color of the epic, #RRGGBB (e.g. "#A5694F")
+    - `blocked` (string, optional): Why the epic is blocked, which blocks it; "none" unblocks it
+    - `comment` (string, optional): Comment to leave on the epic, Markdown
+    - `version` (integer, optional): Version of the epic as taiga_epics_get gave it. Required with description or tags, which replace what is there
   - Read-only: **false**
   - Destructive: **true**
 - **taiga_sprints_create**
