@@ -44,6 +44,7 @@ const PAGE_SIZE = 1000;
 const MAX_PAGES = 50;
 const MAX_CALLS_PER_MINUTE = 120;
 const DELETE_WINDOW = 10 * 60_000;
+const KEEP = 30_000;
 const RETRIES = 2;
 const MAX_WAIT = 10_000;
 
@@ -116,6 +117,7 @@ class TaigaClient {
   readonly site: string;
   readonly expiresAt: string | undefined;
   private readonly baseUrl: string;
+  private readonly kept = new Map<string, { at: number; value: unknown }>();
 
   constructor(
     url: string,
@@ -141,6 +143,17 @@ class TaigaClient {
 
   async get(path: string, query: Record<string, unknown> = {}): Promise<any> {
     return this.body(await this.request("GET", path, query), `GET ${path}`);
+  }
+
+  async remembered(path: string, query: Record<string, unknown> = {}): Promise<any> {
+    const key = path + JSON.stringify(query);
+    const hit = this.kept.get(key);
+    if (hit && Date.now() - hit.at < KEEP) {
+      return structuredClone(hit.value);
+    }
+    const value = await this.get(path, query);
+    this.kept.set(key, { at: Date.now(), value });
+    return structuredClone(value);
   }
 
   async all(path: string, query: Record<string, unknown> = {}): Promise<any[]> {
@@ -177,9 +190,14 @@ class TaigaClient {
   }
 
   async send(method: "POST" | "PATCH" | "DELETE", path: string, payload?: unknown): Promise<any> {
-    const response = await this.request(method, path, {}, payload);
-    trail(`${method} ${path} ${response.status}`);
-    return this.body(response, `${method} ${path}`);
+    this.kept.clear();
+    try {
+      const response = await this.request(method, path, {}, payload);
+      trail(`${method} ${path} ${response.status}`);
+      return await this.body(response, `${method} ${path}`);
+    } finally {
+      this.kept.clear();
+    }
   }
 
   async download(address: string): Promise<Buffer> {
@@ -264,6 +282,7 @@ class TaigaClient {
       );
     }
     if (response.status === 403) {
+      this.kept.clear();
       throw new Error(
         `Taiga refused ${what}: the current user does not have the permission for it.${what.startsWith("GET ") ? "" : " Nothing was changed."} ` +
           `taiga_projects_get shows what the user may do in a project (myPermissions). ${ASK}`,
@@ -372,7 +391,7 @@ const plain = (name: unknown) => String(name).replace(/[\p{Cc}\p{Cf}]/gu, "");
 
 async function loadProject(client: TaigaClient, project: string): Promise<any> {
   try {
-    return await (/^\d+$/.test(project) ? client.get(`/projects/${project}`) : client.get("/projects/by_slug", { slug: project }));
+    return await (/^\d+$/.test(project) ? client.remembered(`/projects/${project}`) : client.remembered("/projects/by_slug", { slug: project }));
   } catch (error) {
     if (missing(error)) {
       throw new Error(`Unknown project "${oneLine(project)}": taiga_projects_list gives the slugs.`);

@@ -592,12 +592,12 @@ await scenario('The history names the fields as the tools do, and leaves out the
 })
 await scenario('A read that does not get through is sent once more, and answers as if nothing had happened', async () => {
   drop.GET = 1
-  assert.equal((await s.call('taiga_projects_get', { project: 'my-project' })).slug, 'my-project')
+  assert.equal((await s.call('taiga_wiki_get', { project: 'my-project', slug: 'home' })).slug, 'home')
   assert.equal(drop.GET, 0)
 })
 await scenario('When the second try fails too, the error says that Taiga cannot be reached and what to tell the user', async () => {
   drop.GET = 2
-  assert.match((await s.call('taiga_projects_get', { project: 'my-project' })).error, /^Taiga API unreachable at http:\/\/127\.0\.0\.1:\d+\/api\/v1: fetch failed: .+\. A second try failed too\. Tell the user that this server cannot reach Taiga right now, so its tools will not work until it can: .+ start this server again in the client\.$/)
+  assert.match((await s.call('taiga_wiki_get', { project: 'my-project', slug: 'home' })).error, /^Taiga API unreachable at http:\/\/127\.0\.0\.1:\d+\/api\/v1: fetch failed: .+\. A second try failed too\. Tell the user that this server cannot reach Taiga right now, so its tools will not work until it can: .+ start this server again in the client\.$/)
   assert.equal(drop.GET, 0)
   assert.match(s.stderr(), /Z tool error: Taiga API unreachable at /)
   assert.equal((await s.call('taiga_projects_get', { project: 'my-project' })).slug, 'my-project')
@@ -1242,6 +1242,20 @@ await scenario('A line break in a subject or a name reaches neither the question
 })
 rmSync(smoke, { recursive: true })
 
+await scenario('A project read again within 30 seconds comes from memory, and a change makes it be read again', async () => {
+  const c = start('good', { TAIGA_WRITE: '1' })
+  await c.open()
+  const asked = () => seen.filter((r) => r.method === 'GET' && r.path.endsWith('/projects/by_slug')).length
+  const before = asked()
+  const first = await c.call('taiga_projects_get', { project: 'my-project' })
+  assert.deepEqual(await c.call('taiga_projects_get', { project: 'my-project' }), first)
+  assert.equal(asked() - before, 1)
+  assert.equal((await c.call('taiga_issues_create', { project: 'my-project', subject: 'Memória' })).ref, 17)
+  assert.equal(asked() - before, 1)
+  await c.call('taiga_projects_get', { project: 'my-project' })
+  assert.equal(asked() - before, 2)
+  await c.stop()
+})
 await scenario('A 429 is asked again after the Retry-After of Taiga, a read and a write alike, and the answer comes as if nothing had happened', async () => {
   const c = start('good', { TAIGA_WRITE: '1' })
   await c.open()
