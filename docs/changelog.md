@@ -46,6 +46,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- The text block of an answer is JSON with no indentation, the same data as `structuredContent`: a list of 50 user
+  stories went from 23,611 to 15,091 characters (36% less).
 - `@modelcontextprotocol/server` 2.5.0, where it was 2.3.1. Nothing this server uses changed; 2.5.0 brings
   `@opentelemetry/api` as a dependency, unused here.
 - Comments are read whole: `commentList` comes newest first in batches of up to 20,000 characters, where each

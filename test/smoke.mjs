@@ -364,6 +364,11 @@ await scenario('The 2026-07-28 opening (server/discover, no handshake) is served
 await scenario('taiga_me gives the current user', async () => {
   assert.deepEqual(await s.call('taiga_me'), { id: 9, username: 'ana', fullName: 'Ana Rocha', email: 'ana@example.com' })
 })
+await scenario('The text of an answer is the JSON of its structured content with no indentation', async () => {
+  const answer = await s.raw('taiga_userstories_list', { project: 'my-project' })
+  assert.equal(answer.content[0].text, JSON.stringify(answer.structuredContent))
+  assert.ok(!answer.content[0].text.includes('\n'))
+})
 await scenario('A token that says when it expires shows it in taiga_me and on stderr, and the token itself is in no output', async () => {
   const timed = start(jwt)
   await timed.open()

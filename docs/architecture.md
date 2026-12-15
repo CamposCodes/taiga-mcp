@@ -398,7 +398,7 @@ its log of the server, so the trail lasts as long as that log.
 ## Protocol support
 
 - Transport: stdio only. Each person runs their own process with their own token; there is no shared HTTP mode.
-- SDK: version 2 of the MCP TypeScript SDK, package `@modelcontextprotocol/server` 2.x (2.3.1 in the lock file).
+- SDK: version 2 of the MCP TypeScript SDK, package `@modelcontextprotocol/server` 2.x (2.5.0 in the lock file).
   It replaces `@modelcontextprotocol/sdk` 1.x and needs Node 20 or newer.
 - Both protocol eras on one connection. The server is started with `serveStdio`, and the opening message of the
   client decides how the connection is served. A client of revision `2026-07-28` sends its requests without a

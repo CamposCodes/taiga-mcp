@@ -96,7 +96,7 @@ async function show(body: () => Promise<CallToolResult | InputRequiredResult>): 
 }
 
 function data(value: object): CallToolResult {
-  const text = JSON.stringify(value, null, 2);
+  const text = JSON.stringify(value);
   return { content: [{ type: "text", text }], structuredContent: JSON.parse(text) };
 }
 
