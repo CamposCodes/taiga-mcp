@@ -572,11 +572,13 @@ const changed = line.extend({
 
 const statusLabel = (kind: Kind) => `${KINDS[kind].a.replace(/^an? /, "")} status`;
 
+const assignedQuery = (kind: Kind, member: number | "null") => (kind === "us" && member !== "null" ? { assigned_users: member } : { assigned_to: member });
+
 function commonQuery(p: any, kind: Kind, args: any) {
   return {
     project: p.id,
     status: args.status ? byName(p[KINDS[kind].statuses], args.status, statusLabel(kind)) : undefined,
-    assigned_to: args.assignee ? memberFilter(p, args.assignee) : undefined,
+    ...(args.assignee ? assignedQuery(kind, memberFilter(p, args.assignee)) : {}),
     status__is_closed: args.closed,
     milestone: args.sprint ? sprintFilter(p, args.sprint) : undefined,
     tags: args.tag,
@@ -951,7 +953,13 @@ function registerTools(server: McpServer, client: TaigaClient) {
         "User stories of a project, one summary line each (no description). Combine filters to answer questions such " +
         "as what is open in a sprint or unassigned. The answer has the total, so ask for the next page when total is " +
         "larger than page * size.",
-      inputSchema: z.strictObject(listFilters),
+      inputSchema: z.strictObject({
+        ...listFilters,
+        assignee: z
+          .string()
+          .optional()
+          .describe('Username or full name of a member, "me" for the current user, or "none" (unassigned). A user story is found by any of its assignees'),
+      }),
       outputSchema: page,
       annotations: READ,
     },

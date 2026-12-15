@@ -50,6 +50,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- `taiga_userstories_list` finds a user story by any of its assignees (`assigned_users`), where `assignee` found
+  only the main one; `none` still finds the stories with nobody.
 - The input schemas say `minimum: 1` for numbers, with no `exclusiveMinimum` and no `maximum: 9007199254740991`,
   which some clients and models do not take; 0 and negative numbers are still refused.
 - A configuration that stops the server sets the exit code and lets the process end by itself, where

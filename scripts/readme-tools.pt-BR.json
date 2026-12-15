@@ -13,6 +13,7 @@
   "User stories of a project, one summary line each (no description). Combine filters to answer questions such as what is open in a sprint or unassigned. The answer has the total, so ask for the next page when total is larger than page * size.": "Histórias de usuário de um projeto, uma linha de resumo por história (sem descrição). Combine os filtros para responder perguntas como o que está aberto numa sprint ou sem responsável. A resposta traz o total: peça a página seguinte quando total for maior que page * size.",
   "Status name, e.g. \"In progress\" (see taiga_projects_get)": "Nome do status, por exemplo \"In progress\" (veja taiga_projects_get)",
   "Username or full name of a member, \"me\" for the current user, or \"none\" (unassigned)": "Nome de usuário ou nome completo de um membro, \"me\" para o usuário atual, ou \"none\" (sem responsável)",
+  "Username or full name of a member, \"me\" for the current user, or \"none\" (unassigned). A user story is found by any of its assignees": "Nome de usuário ou nome completo de um membro, \"me\" para o usuário atual, ou \"none\" (sem responsável). Uma história é achada por qualquer um dos seus responsáveis",
   "true: only in a closed status; false: only open": "true: só em status fechado; false: só abertos",
   "Sprint name or id, \"current\" for the open sprint that includes today, or \"backlog\" for no sprint": "Nome ou id da sprint, \"current\" para a sprint aberta que inclui hoje, ou \"backlog\" para nenhuma sprint",
   "Only the items that carry this tag": "Só os itens que têm esta tag",

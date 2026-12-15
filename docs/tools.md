@@ -278,7 +278,7 @@ than page * size.
 | --- | --- | --- | --- |
 | `project` | string | yes | Project slug or id, as returned by taiga_projects_list (e.g. "my-project") |
 | `status` | string | no | Status name, e.g. "In progress" (see taiga_projects_get) |
-| `assignee` | string | no | Username or full name of a member, "me" for the current user, or "none" (unassigned) |
+| `assignee` | string | no | Username or full name of a member, "me" for the current user, or "none" (unassigned). A user story is found by any of its assignees |
 | `closed` | boolean | no | true: only in a closed status; false: only open |
 | `sprint` | string | no | Sprint name or id, "current" for the open sprint that includes today, or "backlog" for no sprint |
 | `tag` | string | no | Only the items that carry this tag |

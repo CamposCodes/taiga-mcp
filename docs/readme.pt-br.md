@@ -338,7 +338,7 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
   - Parâmetros:
     - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
     - `status` (string, opcional): Nome do status, por exemplo "In progress" (veja taiga_projects_get)
-    - `assignee` (string, opcional): Nome de usuário ou nome completo de um membro, "me" para o usuário atual, ou "none" (sem responsável)
+    - `assignee` (string, opcional): Nome de usuário ou nome completo de um membro, "me" para o usuário atual, ou "none" (sem responsável). Uma história é achada por qualquer um dos seus responsáveis
     - `closed` (boolean, opcional): true: só em status fechado; false: só abertos
     - `sprint` (string, opcional): Nome ou id da sprint, "current" para a sprint aberta que inclui hoje, ou "backlog" para nenhuma sprint
     - `tag` (string, opcional): Só os itens que têm esta tag

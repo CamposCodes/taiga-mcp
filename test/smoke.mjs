@@ -409,10 +409,10 @@ await scenario('taiga_userstories_list turns names into the filters Taiga expect
   const stories = await s.call('taiga_userstories_list', { project: 'my-project', status: 'concluído', assignee: 'Ana Rocha', closed: false, sprint: 'backlog', tag: 'api', text: 'pdf', page: 2, size: 10 })
   assert.equal(stories.total, 77)
   assert.deepEqual([stories.page, stories.size], [2, 10])
-  assert.deepEqual(seen.at(-1).query, { project: '32', status: '2', assigned_to: '9', status__is_closed: 'false', milestone: 'null', tags: 'api', q: 'pdf', page: '2', page_size: '10' })
+  assert.deepEqual(seen.at(-1).query, { project: '32', status: '2', assigned_users: '9', status__is_closed: 'false', milestone: 'null', tags: 'api', q: 'pdf', page: '2', page_size: '10' })
   assert.deepEqual(stories.items[0], { type: 'us', ref: 12, subject: 'História', status: 'A fazer', closed: false, sprint: 'Sprint 12', assignees: ['ana'], points: 5, tags: ['api'], dueDate: null, blocked: false, comments: 2, createdAt: '2026-10-01T12:00:00Z', modifiedAt: '2026-10-09T15:30:00Z', finishedAt: null })
   await s.call('taiga_userstories_list', { project: 'my-project', status: '1', assignee: '9', sprint: '3' })
-  assert.deepEqual(seen.at(-1).query, { project: '32', status: '1', assigned_to: '9', milestone: '3', page: '1', page_size: '50' })
+  assert.deepEqual(seen.at(-1).query, { project: '32', status: '1', assigned_users: '9', milestone: '3', page: '1', page_size: '50' })
 })
 await scenario('taiga_tasks_list filters by user story, by nobody and by sprint', async () => {
   const tasks = await s.call('taiga_tasks_list', { project: 'my-project', userStory: 12, assignee: 'none', sprint: 'sprint-12' })
@@ -434,6 +434,14 @@ await scenario('A person is found by username before any full name, and a full n
   assert.match((await s.call('taiga_tasks_list', { project: 'locked-project', assignee: 'Bia Lima' })).error, /^"Bia Lima" is the full name of 2 members of this project: give the username of one \(bia, bia2\)\.$/)
   await s.call('taiga_tasks_list', { project: 'locked-project', assignee: 'bia2' })
   assert.equal(seen.at(-1).query.assigned_to, '67')
+})
+await scenario('A user story is found by any of its assignees, and "none" still finds the ones with nobody', async () => {
+  await s.call('taiga_userstories_list', { project: 'locked-project', assignee: 'bia' })
+  assert.deepEqual([seen.at(-1).query.assigned_users, seen.at(-1).query.assigned_to], ['10', undefined])
+  await s.call('taiga_userstories_list', { project: 'my-project', assignee: 'none' })
+  assert.deepEqual([seen.at(-1).query.assigned_users, seen.at(-1).query.assigned_to], [undefined, 'null'])
+  await s.call('taiga_issues_list', { project: 'my-project', assignee: 'ana' })
+  assert.deepEqual([seen.at(-1).query.assigned_users, seen.at(-1).query.assigned_to], [undefined, '9'])
 })
 await scenario('"me" is the current user, unless a member of the project is called me', async () => {
   await s.call('taiga_tasks_list', { project: 'my-project', assignee: 'me' })
