@@ -100,7 +100,7 @@ const routes = {
   'GET /history/issue/300': () => [{ created_at: '2026-10-09T15:30:00Z', user: { name: 'Sistema' }, comment: 'y'.repeat(310), delete_comment_date: null }, { created_at: '2026-10-09T15:31:00Z', user: null, comment: '', values_diff: { status: ['a', 'b'] } }, { created_at: '2026-10-09T15:32:00Z', user: null, comment: 'órfão', delete_comment_date: null }],
   'GET /search': (q) => (q.get('project') === '33' ? { count: 0 } : { count: 2, userstories: [{ ref: 12, subject: 'História', status: 1 }], tasks: [{ ref: 13, subject: 'Tarefa', status: 12 }], issues: [], wikipages: [{ slug: 'home' }] }),
   'GET /milestones/3': () => ({ id: 3, name: 'Sprint 12', slug: 'sprint-12', estimated_start: '2026-10-09', estimated_finish: '2026-10-16', closed: false, modified_date: '2026-10-09T15:30:00Z', user_stories: [{ id: 100, ref: 12, subject: 'História', is_closed: false }, { id: 101, ref: 16, subject: 'Outra', is_closed: false }].slice(0, sprintStories) }),
-  'POST /milestones': (sent) => (sent.name === 'Sprint 12' ? answer(400, { name: ['Name duplicated for the project'] }) : { id: 4, name: sent.name, slug: 'sprint-13', estimated_start: sent.estimated_start, estimated_finish: sent.estimated_finish, closed: false, modified_date: '2026-10-10T12:00:00Z', user_stories: [] }),
+  'POST /milestones': (sent) => (['Sprint 12', 'Corrida'].includes(sent.name) ? answer(400, { name: ['Name duplicated for the project'] }) : { id: 4, name: sent.name, slug: 'sprint-13', estimated_start: sent.estimated_start, estimated_finish: sent.estimated_finish, closed: false, modified_date: '2026-10-10T12:00:00Z', user_stories: [] }),
   'PATCH /milestones/3': (sent) => (sent.estimated_start && !sent.estimated_finish && sent.estimated_start > '2026-10-16' ? answer(400, { __all__: ['The estimated start must be previous to the estimated finish.'] }) : { ...routes['GET /milestones/3'](), ...sent }),
   'DELETE /milestones/3': () => answer(204, ''),
   'GET /wiki': (q) => (q.get('project') === '39' ? answer(200, [wiki[9041]], { 'x-pagination-next': `${base}/api/v1/wiki?project=39&page=2` }) : q.get('project') === '40' ? { detail: 'not a list' } : Object.values(wiki).filter((page) => String(page.project) === q.get('project'))),
@@ -577,6 +577,7 @@ await scenario('Names that come from Taiga reach an error with no line break and
 await scenario('A page past the end says which page is the last', async () => {
   assert.equal((await s.call('taiga_userstories_list', { project: 'my-project', page: 5, size: 50 })).error, 'Page 5 does not exist: with size 50 the last page is 2.')
   assert.deepEqual(seen.at(-1).query, { project: '32', page: '1', page_size: '1' })
+  assert.equal((await s.call('taiga_userstories_list', { project: 'bare-project', page: 3, size: 10 })).error, 'Page 3 does not exist: with size 10 the last page is 1.')
 })
 await scenario('The history names the fields as the tools do, and leaves out the order of the boards', async () => {
   const item = await s.call('taiga_items_get', { project: 'my-project', ref: 13, include: ['history'] })
@@ -768,6 +769,9 @@ await scenario('A sprint name or a wiki slug that is taken says which tool reads
   assert.equal((await w.call('taiga_sprints_create', { project: 'my-project', name: 'sprint 12', start: '2026-10-17', finish: '2026-10-30' })).error, 'A sprint named "sprint 12" already exists in my-project: taiga_sprints_list shows it.')
   assert.deepEqual(sent(before), [])
   assert.equal((await w.call('taiga_wiki_create', { project: 'my-project', slug: 'home', content: 'x' })).error, 'The wiki page "home" already exists: read it with taiga_wiki_get and edit it with taiga_wiki_update.')
+  assert.equal((await w.call('taiga_sprints_create', { project: 'my-project', name: 'Corrida', start: '2026-10-17', finish: '2026-10-30' })).error, 'A sprint named "Corrida" already exists in my-project: taiga_sprints_list shows it.')
+  assert.match((await w.call('taiga_sprints_create', { project: 'bare-project', name: 'Nova', start: '2026-10-17', finish: '2026-10-30' })).error, /^Taiga refused POST \/milestones: the current user does not have the permission for it\. Nothing was changed\./)
+  assert.match((await w.call('taiga_wiki_create', { project: 'bare-project', slug: 'nova', content: 'x' })).error, /^Taiga refused POST \/wiki: the current user does not have the permission for it\. Nothing was changed\./)
 })
 await scenario('taiga_wiki_create and taiga_wiki_update create a page and replace its text with the version that was read', async () => {
   const before = seen.length
