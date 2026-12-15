@@ -24,6 +24,13 @@
           "name": "TAIGA_URL"
         },
         {
+          "description": "Address people open in the browser, when it differs from TAIGA_URL; optional",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false,
+          "name": "TAIGA_WEB_URL"
+        },
+        {
           "description": "Session token of Taiga 6, copied from the browser after login",
           "isRequired": true,
           "format": "string",

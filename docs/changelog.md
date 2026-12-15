@@ -26,6 +26,10 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   without `add_wiki_link` still creates the page, with `menu: null` and a `warning` that says why. A deletion
   removes the link first and the page last, so a failure never leaves a link to a page that is gone, and the error
   says which part was done.
+- `TAIGA_WEB_URL`, optional: the address people open in the browser, used in the `url` fields when it is not the
+  one of the API. For taiga.io, `TAIGA_URL=https://tree.taiga.io` now asks the API at `api.taiga.io`, and
+  `https://api.taiga.io` gives addresses on `tree.taiga.io`. In `.env.example`, `server.json` and `manifest.json`,
+  which also links the Privacy Policy (`privacy_policies`).
 
 ### Changed
 
@@ -39,6 +43,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- An address that answers with a web page where the API was expected says so and says to check `TAIGA_URL`, where
+  the answer was read as empty.
 - Lists the server reads for itself come whole: the wiki pages and their side menu links, which Taiga cut at 30,
   and the projects, the sprints, the tasks of a user story and the attachments of an item, cut at 200. The server
   asks Taiga with `x-disable-pagination` and, where pages still come, reads them all. A deletion preview of a user

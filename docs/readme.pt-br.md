@@ -262,7 +262,8 @@ Só o nome do pacote é comprido: o comando que ele instala é `taiga-mcp`, e o 
 
 | Variável | Obrigatória | Para que serve |
 | --- | --- | --- |
-| `TAIGA_URL` | sim | Endereço do Taiga, com ou sem `/api/v1` no fim. Precisa começar com `https://`: só esta máquina (`localhost`, `127.0.0.1`, `[::1]`) pode ser acessada por `http://`. Um endereço com usuário, senha, consulta (`?`) ou fragmento (`#`) é recusado |
+| `TAIGA_URL` | sim | Endereço do Taiga, com ou sem `/api/v1` no fim. Precisa começar com `https://`: só esta máquina (`localhost`, `127.0.0.1`, `[::1]`) pode ser acessada por `http://`. Um endereço com usuário, senha, consulta (`?`) ou fragmento (`#`) é recusado. Para o taiga.io use `https://api.taiga.io`: `https://tree.taiga.io` também funciona, e a API é chamada em `api.taiga.io` |
+| `TAIGA_WEB_URL` | não | Endereço que as pessoas abrem no navegador, quando não é o `TAIGA_URL`: os campos `url` de itens, sprints e páginas da wiki o usam. O token nunca vai para ele. Sem ela, o site é o `TAIGA_URL`, ou `https://tree.taiga.io` no taiga.io |
 | `TAIGA_TOKEN` | sim | Token de sessão do Taiga 6, copiado do navegador |
 | `TAIGA_WRITE` | não | `1` ou `true` registra as 11 tools de escrita. Qualquer outro valor (`yes`, `on`, `TRUE`, `0`), ou a falta dela, deixa o servidor somente leitura |
 | `TAIGA_DELETE` | não | `1` ou `true` registra as 3 tools de exclusão. Precisa de `TAIGA_WRITE` também ligada: sem ela o servidor não inicia |

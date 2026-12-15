@@ -254,7 +254,8 @@ Only the name of the package is long: the command it installs is `taiga-mcp`, an
 
 | Variable | Required | What it is for |
 | --- | --- | --- |
-| `TAIGA_URL` | yes | Address of the Taiga site, with or without `/api/v1` at the end. It must start with `https://`: only this machine (`localhost`, `127.0.0.1`, `[::1]`) may be reached over `http://`. An address with a user, a password, a query or a fragment in it is refused |
+| `TAIGA_URL` | yes | Address of the Taiga site, with or without `/api/v1` at the end. It must start with `https://`: only this machine (`localhost`, `127.0.0.1`, `[::1]`) may be reached over `http://`. An address with a user, a password, a query or a fragment in it is refused. For taiga.io give `https://api.taiga.io`: `https://tree.taiga.io` works too, and the API is asked at `api.taiga.io` |
+| `TAIGA_WEB_URL` | no | Address people open in the browser, when it is not `TAIGA_URL`: the `url` fields of items, sprints and wiki pages use it. The token never goes there. Without it the site is `TAIGA_URL`, or `https://tree.taiga.io` for taiga.io |
 | `TAIGA_TOKEN` | yes | Session token of Taiga 6, copied from the browser |
 | `TAIGA_WRITE` | no | `1` or `true` registers the 11 write tools. Any other value (`yes`, `on`, `TRUE`, `0`), or none, keeps the server read-only |
 | `TAIGA_DELETE` | no | `1` or `true` registers the 3 delete tools. It needs `TAIGA_WRITE` on as well: without it the server stops at start |

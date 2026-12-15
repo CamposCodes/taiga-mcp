@@ -70,7 +70,7 @@ const routes = {
   'GET /users/me': (q, req) => (req.headers.authorization === 'Bearer plain' ? { id: 9, username: 'ana', full_name: 'Ana Rocha' } : { id: 9, username: 'ana', full_name_display: 'Ana Rocha', email: 'ana@example.com' }),
   'GET /projects': () => [project, locked],
   'GET /projects/32': () => project,
-  'GET /projects/by_slug': (q) => (q.get('slug') === 'expired' ? answer(401, { _error_message: 'no' }) : projects[q.get('slug')] ?? answer(404, { detail: 'No Project matches the given query.' })),
+  'GET /projects/by_slug': (q) => (q.get('slug') === 'expired' ? answer(401, { _error_message: 'no' }) : q.get('slug') === 'web-page' ? answer(200, '<html><body>Taiga</body></html>', { 'Content-Type': 'text/html' }) : projects[q.get('slug')] ?? answer(404, { detail: 'No Project matches the given query.' })),
   'GET /milestones': (q) => (q.get('project') === '34' ? answer(502, 'Bad Gateway') : q.get('project') === '33' ? [{ name: 'Sprint vazio', closed: true }] : [{ name: 'Sprint sem data', closed: true, total_points: 0, closed_points: 0, user_stories: [] }, { name: 'Sprint 11', estimated_start: '2026-09-25', estimated_finish: '2026-10-08', closed: true, total_points: 5, closed_points: 5, user_stories: [{ is_closed: true }] }, { name: 'Sprint 12', estimated_start: '2026-10-09', estimated_finish: '2026-10-16', closed: false, total_points: 8, closed_points: 3, user_stories: [{ is_closed: true }, { is_closed: false }] }]),
   'GET /userstories': (q) => (q.get('project') === '34' ? answer(200, sparse) : Array.from({ length: 77 }, () => us)),
   'GET /tasks': (q) => (q.get('project') === '35' ? bigTasks : q.get('project') === '34' ? [{ id: 402, ref: 22, subject: 'Sem história', status: 11 }] : oneMoreTask ? [task, { ...task, id: 202, ref: 18, subject: 'Outra tarefa' }] : [task]),
@@ -551,6 +551,9 @@ await scenario('What Taiga refuses comes back as it said it, or as the status wh
 await scenario('A token that expires in the middle of a run says how to renew it', async () => {
   assert.match((await s.call('taiga_projects_get', { project: 'expired' })).error, /^Taiga refused the token: it expired or is wrong\..*set TAIGA_TOKEN again\. Tell the user that no tool of this server works until then: .*has to start the server again\. /)
 })
+await scenario('An address that answers with a page instead of the API says to check TAIGA_URL', async () => {
+  assert.equal((await s.call('taiga_projects_get', { project: 'web-page' })).error, 'This address answered with a page, not with the Taiga API: check TAIGA_URL (for taiga.io the API is https://api.taiga.io).')
+})
 await scenario('A read that does not get through is sent once more, and answers as if nothing had happened', async () => {
   drop.GET = 1
   assert.equal((await s.call('taiga_projects_get', { project: 'my-project' })).slug, 'my-project')
@@ -601,6 +604,17 @@ await scenario('taiga_tasks_create sends names as ids and answers with the numbe
   assert.deepEqual([created.ref, created.subject, created.url], [15, 'Nova', `${base}/project/my-project/task/15`])
   await w.call('taiga_tasks_create', { project: 'my-project', subject: 'Sem história', sprint: 'Sprint 12' })
   assert.deepEqual(seen.at(-1).body, { project: 32, subject: 'Sem história', milestone: 3 })
+})
+await scenario('With TAIGA_WEB_URL the addresses given to people use the site, and the API is still asked at TAIGA_URL', async () => {
+  assert.equal(await refused({ TAIGA_WEB_URL: 'http://taiga.example.com' }, /TAIGA_WEB_URL must start with https:\/\//), 0)
+  const web = start('good', { TAIGA_WRITE: '1', TAIGA_WEB_URL: 'https://taiga.example.com/' })
+  await web.open()
+  const before = seen.length
+  const story = await web.call('taiga_userstories_create', { project: 'my-project', subject: 'No site' })
+  assert.equal(story.url, 'https://taiga.example.com/project/my-project/us/16')
+  assert.equal((await web.call('taiga_wiki_get', { project: 'my-project', slug: 'guia' })).url, 'https://taiga.example.com/project/my-project/wiki/guia')
+  assert.ok(seen.slice(before).every((r) => r.path.startsWith('/api/v1/')))
+  await web.stop()
 })
 await scenario('A write that does not get through is not sent again, and the error says to read the item first', async () => {
   drop.PATCH = 1
@@ -1147,15 +1161,16 @@ await scenario('package.json and server.json name the same server, the same vers
   const [pkg, registry] = [read('package.json'), read('server.json')]
   assert.equal(registry.name, pkg.mcpName)
   assert.deepEqual([registry.version, registry.packages[0].version, registry.packages[0].identifier], [pkg.version, pkg.version, pkg.name])
-  assert.deepEqual(registry.packages[0].environmentVariables.map((v) => [v.name, v.isRequired, v.isSecret]), [['TAIGA_URL', true, false], ['TAIGA_TOKEN', true, true], ['TAIGA_WRITE', false, false], ['TAIGA_DELETE', false, false]])
+  assert.deepEqual(registry.packages[0].environmentVariables.map((v) => [v.name, v.isRequired, v.isSecret]), [['TAIGA_URL', true, false], ['TAIGA_WEB_URL', false, false], ['TAIGA_TOKEN', true, true], ['TAIGA_WRITE', false, false], ['TAIGA_DELETE', false, false]])
   assert.equal(opened.serverInfo.version, pkg.version)
 })
-await scenario('manifest.json of the Claude Desktop extension names this version, the four variables and the read tools', async () => {
+await scenario('manifest.json of the Claude Desktop extension names this version, the five variables, the privacy policy and the read tools', async () => {
   const read = (name) => JSON.parse(readFileSync(name, 'utf8'))
   const [pkg, manifest] = [read('package.json'), read('manifest.json')]
   assert.equal(manifest.version, pkg.version)
-  assert.deepEqual(manifest.server.mcp_config.env, { TAIGA_URL: '${user_config.taiga_url}', TAIGA_TOKEN: '${user_config.taiga_token}', TAIGA_WRITE: '${user_config.allow_writing}', TAIGA_DELETE: '${user_config.allow_deleting}' })
-  assert.deepEqual(Object.keys(manifest.user_config), ['taiga_url', 'taiga_token', 'allow_writing', 'allow_deleting'])
+  assert.deepEqual(manifest.server.mcp_config.env, { TAIGA_URL: '${user_config.taiga_url}', TAIGA_WEB_URL: '${user_config.taiga_web_url}', TAIGA_TOKEN: '${user_config.taiga_token}', TAIGA_WRITE: '${user_config.allow_writing}', TAIGA_DELETE: '${user_config.allow_deleting}' })
+  assert.deepEqual(Object.keys(manifest.user_config), ['taiga_url', 'taiga_web_url', 'taiga_token', 'allow_writing', 'allow_deleting'])
+  assert.deepEqual(manifest.privacy_policies, ['https://github.com/CamposCodes/taiga-r2da-mcp/blob/main/docs/readme.md#privacy-policy'])
   assert.deepEqual([manifest.user_config.taiga_token.sensitive, manifest.user_config.allow_writing.default, manifest.user_config.allow_deleting.default], [true, false, false])
   assert.deepEqual([manifest.tools.map((t) => t.name), manifest.tools_generated], [tools.map((t) => t.name), true])
 })

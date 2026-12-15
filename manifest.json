@@ -16,6 +16,7 @@
   "homepage": "https://github.com/CamposCodes/taiga-r2da-mcp#readme",
   "documentation": "https://github.com/CamposCodes/taiga-r2da-mcp/blob/main/docs/clients/claude-desktop.md",
   "support": "https://github.com/CamposCodes/taiga-r2da-mcp/issues",
+  "privacy_policies": ["https://github.com/CamposCodes/taiga-r2da-mcp/blob/main/docs/readme.md#privacy-policy"],
   "license": "MIT",
   "keywords": ["taiga", "project-management", "kanban", "scrum"],
   "server": {
@@ -26,6 +27,7 @@
       "args": ["${__dirname}/dist/index.js"],
       "env": {
         "TAIGA_URL": "${user_config.taiga_url}",
+        "TAIGA_WEB_URL": "${user_config.taiga_web_url}",
         "TAIGA_TOKEN": "${user_config.taiga_token}",
         "TAIGA_WRITE": "${user_config.allow_writing}",
         "TAIGA_DELETE": "${user_config.allow_deleting}"
@@ -38,6 +40,12 @@
       "title": "Taiga address",
       "description": "Address of your Taiga site. It must start with https://",
       "required": true
+    },
+    "taiga_web_url": {
+      "type": "string",
+      "title": "Taiga site address",
+      "description": "Optional. The address people open in the browser, when it is not the one above. Leave it empty for taiga.io",
+      "required": false
     },
     "taiga_token": {
       "type": "string",
