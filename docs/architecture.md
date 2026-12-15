@@ -68,9 +68,8 @@ flowchart TD
     missing["Exit 1: Missing environment variable"]
     unsafe["Exit 1: TAIGA_URL refused"]
     alone["Exit 1: TAIGA_DELETE=1 needs TAIGA_WRITE=1"]
-    me["GET /users/me"]
-    valid{"Token accepted?"}
-    refused["Exit 1: Taiga refused the token"]
+    me["GET /users/me, in the background"]
+    line["stderr: the user and the mode, or why the tools will fail"]
     listen["serveStdio: listen on the stdio connection"]
     ready(["Ready: one status line on stderr"])
     read["Register the 10 read tools"]
@@ -87,11 +86,10 @@ flowchart TD
     token -->|"no"| missing
     token -->|"yes"| pair
     pair -->|"yes"| alone
-    pair -->|"no"| me
-    me --> valid
-    valid -->|"no"| refused
-    valid -->|"yes"| listen
+    pair -->|"no"| listen
     listen --> ready
+    listen --> me
+    me --> line
     ready -->|"the client opens the connection"| read
     read --> gate
     gate -->|"no"| serving
@@ -104,9 +102,11 @@ flowchart TD
 
 </details>
 
-- A missing variable, a refused address, `TAIGA_DELETE=1` without `TAIGA_WRITE=1`, a Taiga that does not answer or
-  a refused token ends the process with exit code 1 and one line on stderr, before any tool exists. The client
-  shows that line in its server log.
+- A missing variable, a refused address or `TAIGA_DELETE=1` without `TAIGA_WRITE=1` ends the process with exit
+  code 1 and one line on stderr, before any tool exists. The client shows that line in its server log.
+- The server does not wait for Taiga to start: it serves the connection at once and checks the token with
+  `GET /users/me` in the background. A refused token, or a Taiga that is down or slow, leaves the tools listed, each
+  answering with the error and what to tell the user, and one line on stderr says why.
 - `TAIGA_URL` must start with `https://`: over plain `http://` the token would travel in clear text. Only this
   machine (`localhost`, `127.0.0.1`, `[::1]`) may be reached over `http://`. An address with a user or a password
   in it is refused too. The address is checked before any request is made.

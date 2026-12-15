@@ -27,6 +27,13 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   removes the link first and the page last, so a failure never leaves a link to a page that is gone, and the error
   says which part was done.
 
+### Changed
+
+- The server starts without waiting for Taiga: it answers `initialize` and `tools/list` at once and checks the
+  token in the background. A refused token, or a Taiga that is down or slow, no longer stops the process: every tool
+  answers with the error and what to tell the user, and a line on stderr says why. A missing or malformed variable
+  still stops it with exit code 1.
+
 ### Fixed
 
 - Lists the server reads for itself come whole: the wiki pages and their side menu links, which Taiga cut at 30,

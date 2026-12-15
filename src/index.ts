@@ -1682,7 +1682,6 @@ async function main() {
   if (remove && !write) {
     throw new Error("TAIGA_DELETE=1 needs TAIGA_WRITE=1: deleting is a kind of writing.");
   }
-  const me = await client.get("/users/me");
   serveStdio(() => {
     const server = new McpServer({ name: "taiga-mcp", version: "0.4.0" }, { instructions: instructions(write, remove) });
     registerTools(server, client);
@@ -1692,7 +1691,10 @@ async function main() {
     return server;
   });
   const mode = !write ? "read-only" : `writes user stories, tasks, issues and attachments${remove ? ", and deletes them" : ""}`;
-  console.error(`taiga-mcp: ${client.site} as ${me.username} (${mode})`);
+  client.get("/users/me").then(
+    (me) => console.error(`taiga-mcp: ${client.site} as ${me.username} (${mode})`),
+    (error) => console.error(`taiga-mcp: ${client.site} (${mode}): the tools answer with this error until it is solved: ${oneLine(error instanceof Error ? error.message : error)}`),
+  );
 }
 
 main().catch((error) => {

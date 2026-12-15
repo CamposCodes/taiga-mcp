@@ -93,7 +93,7 @@ All from the same page:
 | `tools.<tool>.approval_mode` | Overrides the approval behaviour for one tool | To always be asked before `taiga_attachments_add`, which reads a local file |
 | `enabled_tools` | A tool allow list | To expose only some tools |
 | `disabled_tools` | A tool deny list, applied after `enabled_tools` | To hide one tool |
-| `startup_timeout_sec` | Default `10` | At start the server makes one request to Taiga; a slow network may need more |
+| `startup_timeout_sec` | Default `10` | The server answers without waiting for Taiga, so the default is enough |
 | `tool_timeout_sec` | Default `60` | A large attachment may need more |
 | `enabled` | Set `false` to disable the server without deleting it | – |
 
