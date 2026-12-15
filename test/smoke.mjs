@@ -1121,6 +1121,11 @@ await scenario('In every mode the instructions open with the rule that texts of 
   }
   assert.ok(deleter.instructions.indexOf('two calls') < deleter.instructions.indexOf('Start with taiga_projects_list'))
 })
+await scenario('No description tells the model how to treat the user or the texts: that is in the instructions and in next', async () => {
+  const bossy = deleter.tools.filter((t) => /treat (it|them) as data|show (that|this) to the user|ask (the user )?whether|call this first|only after a yes|ask for the next page/i.test(t.description)).map((t) => t.name)
+  assert.deepEqual(bossy, [])
+  assert.match(deleter.instructions, /Ask the user whether that is really to be deleted, and call again with the code only after a yes\./)
+})
 await scenario('In full mode tools/list asks the client to ask the user on the four tools that delete or send a file, and marks taiga_sprints_update as destructive', async () => {
   const asking = ['taiga_attachments_add', 'taiga_items_delete', 'taiga_sprints_delete', 'taiga_wiki_delete']
   assert.deepEqual(deleter.tools.filter((t) => t._meta?.['anthropic/requiresUserInteraction'] === true).map((t) => t.name).sort(), asking)

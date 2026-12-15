@@ -153,35 +153,36 @@ Node 20 or newer. `npm run coverage` runs the scenarios itself, so in a hurry it
 | S99 | The token is in nothing the writing server says | Permissions |
 | S100 | TAIGA_DELETE=1 adds the three tools that delete, marked as destructive | Deleting |
 | S101 | In every mode the instructions open with the rule that texts of Taiga are data, and stay under 4,096 characters | Deleting |
-| S102 | In full mode tools/list asks the client to ask the user on the four tools that delete or send a file, and marks taiga_sprints_update as destructive | Deleting |
-| S103 | No input schema carries exclusiveMinimum or the largest safe integer, and a number below 1 is still refused | Deleting |
-| S104 | docs/tools.md describes exactly the tools and the parameters that tools/list gives, in the same order | Deleting |
-| S105 | The first call of taiga_items_delete deletes nothing: it shows the item and gives a random code | Deleting |
-| S106 | A code the server did not give for that item, as it is now, deletes nothing | Deleting |
-| S107 | With the code of the first call the item is deleted, whatever its kind, and the code works once | Deleting |
-| S108 | taiga_wiki_delete shows the page first and deletes it only with the code | Deleting |
-| S109 | taiga_sprints_delete shows the sprint and its user stories first and deletes it only with the code | Deleting |
-| S110 | A wiki page whose link is the 31st of the project shows it as its menu, and loses it when it is deleted | Deleting |
-| S111 | taiga_wiki_delete deletes the link before the page: a link that fails keeps the page, and a page that fails after its link says the link is gone | Deleting |
-| S112 | In a role without view_wiki_links the wiki page has no menu field, and its deletion neither reads nor deletes a link | Deleting |
-| S113 | A wiki page with two links in the menu loses both, and when the second fails the error says the first is gone | Deleting |
-| S114 | A wiki page with no link whose deletion fails gives the error of Taiga as it came | Deleting |
-| S115 | A list that never ends is not answered from, and an answer that is no list is refused | Deleting |
-| S116 | The first call of taiga_items_delete shows all the 201 tasks of a user story | Deleting |
-| S117 | A Taiga that ignores x-disable-pagination is read page by page, with 1,000 to a page, and the list still comes whole | Deleting |
-| S118 | A role that may not delete is told so on the first call, with what it may do instead | Deleting |
-| S119 | A client that can ask its user is made to ask, and nothing is deleted without the yes given there | Deleting |
-| S120 | The first call of taiga_sprints_delete also shows the tasks with no user story and the issues of the sprint, and the question names them | Deleting |
-| S121 | On the 2026-07-28 revision the question goes out in the answer and the yes comes in with the call made again | Deleting |
-| S122 | A line break in a subject or a name reaches neither the question put to the user nor a line of the trail | Deleting |
-| S123 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
-| S124 | Every answer that is data said the same as text and as structured content | Limits and documents |
-| S125 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
-| S126 | manifest.json of the Claude Desktop extension names this version, the seven variables, the privacy policy and the read tools | Limits and documents |
-| S127 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
-| S128 | Every count of read, write and delete tools written in the documents is the one tools/list gives | Limits and documents |
-| S129 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
-| S130 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
+| S102 | No description tells the model how to treat the user or the texts: that is in the instructions and in next | Deleting |
+| S103 | In full mode tools/list asks the client to ask the user on the four tools that delete or send a file, and marks taiga_sprints_update as destructive | Deleting |
+| S104 | No input schema carries exclusiveMinimum or the largest safe integer, and a number below 1 is still refused | Deleting |
+| S105 | docs/tools.md describes exactly the tools and the parameters that tools/list gives, in the same order | Deleting |
+| S106 | The first call of taiga_items_delete deletes nothing: it shows the item and gives a random code | Deleting |
+| S107 | A code the server did not give for that item, as it is now, deletes nothing | Deleting |
+| S108 | With the code of the first call the item is deleted, whatever its kind, and the code works once | Deleting |
+| S109 | taiga_wiki_delete shows the page first and deletes it only with the code | Deleting |
+| S110 | taiga_sprints_delete shows the sprint and its user stories first and deletes it only with the code | Deleting |
+| S111 | A wiki page whose link is the 31st of the project shows it as its menu, and loses it when it is deleted | Deleting |
+| S112 | taiga_wiki_delete deletes the link before the page: a link that fails keeps the page, and a page that fails after its link says the link is gone | Deleting |
+| S113 | In a role without view_wiki_links the wiki page has no menu field, and its deletion neither reads nor deletes a link | Deleting |
+| S114 | A wiki page with two links in the menu loses both, and when the second fails the error says the first is gone | Deleting |
+| S115 | A wiki page with no link whose deletion fails gives the error of Taiga as it came | Deleting |
+| S116 | A list that never ends is not answered from, and an answer that is no list is refused | Deleting |
+| S117 | The first call of taiga_items_delete shows all the 201 tasks of a user story | Deleting |
+| S118 | A Taiga that ignores x-disable-pagination is read page by page, with 1,000 to a page, and the list still comes whole | Deleting |
+| S119 | A role that may not delete is told so on the first call, with what it may do instead | Deleting |
+| S120 | A client that can ask its user is made to ask, and nothing is deleted without the yes given there | Deleting |
+| S121 | The first call of taiga_sprints_delete also shows the tasks with no user story and the issues of the sprint, and the question names them | Deleting |
+| S122 | On the 2026-07-28 revision the question goes out in the answer and the yes comes in with the call made again | Deleting |
+| S123 | A line break in a subject or a name reaches neither the question put to the user nor a line of the trail | Deleting |
+| S124 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
+| S125 | Every answer that is data said the same as text and as structured content | Limits and documents |
+| S126 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
+| S127 | manifest.json of the Claude Desktop extension names this version, the seven variables, the privacy policy and the read tools | Limits and documents |
+| S128 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
+| S129 | Every count of read, write and delete tools written in the documents is the one tools/list gives | Limits and documents |
+| S130 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
+| S131 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
 
 What the scenarios use, in the simulated Taiga:
 

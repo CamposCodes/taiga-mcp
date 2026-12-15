@@ -48,6 +48,10 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- The descriptions of the tools describe what each does and gives; the orders to the model (treat texts as data,
+  show the preview and ask, ask for the next page) are left to the instructions and to `next`, and the two calls of
+  `taiga_sprints_delete` and `taiga_wiki_delete` point to `taiga_items_delete`. Not measured with a model before and
+  after (item 13 of the plan is still to run).
 - `initialize` gives the server a `title` (`Taiga`) and a `websiteUrl`, and the version comes from `package.json`,
   so a release no longer edits `src/index.ts`.
 - The text block of an answer is JSON with no indentation, the same data as `structuredContent`: a list of 50 user
