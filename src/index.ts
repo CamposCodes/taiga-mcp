@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtemp, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, sep } from "node:path";
@@ -43,6 +44,8 @@ const PAGE_SIZE = 1000;
 const MAX_PAGES = 50;
 const MAX_CALLS_PER_MINUTE = 120;
 const DELETE_WINDOW = 10 * 60_000;
+const RETRIES = 2;
+const MAX_WAIT = 10_000;
 
 const oneLine = (text: unknown) => String(text).replace(/\s*[\r\n]+\s*/g, " ");
 const trail = (what: string) => console.error(`taiga-mcp: ${new Date().toISOString()} ${oneLine(what)}`);
@@ -205,6 +208,19 @@ class TaigaClient {
       }
     }
     const form = payload instanceof FormData;
+    for (let tries = 0; ; tries++) {
+      const response = await this.once(method, url, form, payload, extraHeaders);
+      const wait = response.status === 429 && tries < RETRIES ? waitOf(response.headers.get("retry-after"), tries) : Infinity;
+      if (wait > MAX_WAIT) {
+        return response;
+      }
+      await response.body?.cancel();
+      trail(`${method} ${path} 429, asked again in ${Math.ceil(wait / 1000)} s`);
+      await sleep(wait, undefined, { signal: cancelled.getStore() });
+    }
+  }
+
+  private once(method: string, url: URL, form: boolean, payload: unknown, extraHeaders: Record<string, string>): Promise<Response> {
     return reach(method === "GET", `Taiga API unreachable at ${this.baseUrl}`, () =>
       fetch(url, {
         method,
@@ -214,7 +230,7 @@ class TaigaClient {
           ...(payload === undefined || form ? {} : { "Content-Type": "application/json" }),
           ...extraHeaders,
         },
-        body: payload === undefined ? undefined : form ? payload : JSON.stringify(payload),
+        body: payload === undefined ? undefined : form ? (payload as FormData) : JSON.stringify(payload),
         signal: limit(TIMEOUT),
       }),
       method === "POST",
@@ -240,6 +256,13 @@ class TaigaClient {
           "the server again. Do not paste the token in the conversation: it goes in the configuration of this server.",
       );
     }
+    if (response.status === 429) {
+      const wait = Math.max(1, Math.ceil(waitOf(response.headers.get("retry-after"), RETRIES) / 1000));
+      throw Object.assign(
+        new Error(`Taiga is limiting the requests of this user (429) and refused ${what}${what.startsWith("GET ") ? "" : ", so nothing was changed"}. Wait ${wait} seconds and call again.`),
+        { status: 429 },
+      );
+    }
     if (response.status === 403) {
       throw new Error(
         `Taiga refused ${what}: the current user does not have the permission for it.${what.startsWith("GET ") ? "" : " Nothing was changed."} ` +
@@ -255,6 +278,12 @@ class TaigaClient {
     }
     return data;
   }
+}
+
+function waitOf(header: string | null, tries: number): number {
+  const value = header?.trim() ?? "";
+  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : value ? Date.parse(value) - Date.now() : 1000 * 2 ** tries;
+  return Number.isFinite(ms) ? Math.max(0, ms) : 1000 * 2 ** tries;
 }
 
 function expiryOf(token: string): string | undefined {

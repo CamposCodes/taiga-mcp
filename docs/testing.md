@@ -52,15 +52,15 @@ Node 20 or newer. `npm run coverage` runs the scenarios itself, so in a hurry it
 
 | # | Scenario | Area |
 | --- | --- | --- |
-| S01 | A wrong token does not stop the server: it answers, every tool gives the way out, and stderr says it | Start |
-| S02 | A missing TAIGA_URL or TAIGA_TOKEN stops the server at start | Start |
-| S03 | An address that would expose the token is refused before any request | Start |
-| S04 | A token with a line break or a space in it is refused at start, and is not shown | Start |
-| S05 | A Taiga that does not answer does not stop the server: the tools say it cannot be reached | Start |
-| S06 | A Taiga that takes 15 seconds to answer does not hold up the start: initialize and tools/list come in under a second | Start |
-| S07 | TAIGA_DELETE=1 without TAIGA_WRITE=1 stops the server at start | Start |
-| S08 | A warning is written at start when TLS checks are off | Start |
-| S09 | Read-only by default: 12 tools, none of them a write, and the instructions say so | Protocol |
+| S1 | A wrong token does not stop the server: it answers, every tool gives the way out, and stderr says it | Start |
+| S2 | A missing TAIGA_URL or TAIGA_TOKEN stops the server at start | Start |
+| S3 | An address that would expose the token is refused before any request | Start |
+| S4 | A token with a line break or a space in it is refused at start, and is not shown | Start |
+| S5 | A Taiga that does not answer does not stop the server: the tools say it cannot be reached | Start |
+| S6 | A Taiga that takes 15 seconds to answer does not hold up the start: initialize and tools/list come in under a second | Start |
+| S7 | TAIGA_DELETE=1 without TAIGA_WRITE=1 stops the server at start | Start |
+| S8 | A warning is written at start when TLS checks are off | Start |
+| S9 | Read-only by default: 12 tools, none of them a write, and the instructions say so | Protocol |
 | S10 | Every tool refuses an argument it does not declare | Protocol |
 | S11 | Every tool that answers data declares the shape of its answer | Protocol |
 | S12 | An argument of the wrong type comes back as a tool error the model can read | Protocol |
@@ -158,13 +158,15 @@ Node 20 or newer. `npm run coverage` runs the scenarios itself, so in a hurry it
 | S104 | A client that can ask its user is made to ask, and nothing is deleted without the yes given there | Deleting |
 | S105 | On the 2026-07-28 revision the question goes out in the answer and the yes comes in with the call made again | Deleting |
 | S106 | A line break in a subject or a name reaches neither the question put to the user nor a line of the trail | Deleting |
-| S107 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
-| S108 | Every answer that is data said the same as text and as structured content | Limits and documents |
-| S109 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
-| S110 | manifest.json of the Claude Desktop extension names this version, the five variables, the privacy policy and the read tools | Limits and documents |
-| S111 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
-| S112 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
-| S113 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
+| S107 | A 429 is asked again after the Retry-After of Taiga, a read and a write alike, and the answer comes as if nothing had happened | Limits and documents |
+| S108 | A 429 that asks for more than 10 seconds is not waited for: the error says how long, and the write is not sent again | Limits and documents |
+| S109 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
+| S110 | Every answer that is data said the same as text and as structured content | Limits and documents |
+| S111 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
+| S112 | manifest.json of the Claude Desktop extension names this version, the five variables, the privacy policy and the read tools | Limits and documents |
+| S113 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
+| S114 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
+| S115 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
 
 What the scenarios use, in the simulated Taiga:
 

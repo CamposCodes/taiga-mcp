@@ -21,6 +21,10 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- A 429 from Taiga is asked again after the wait its `Retry-After` gives (in seconds or as a date; 1 and then 2 seconds
+  when it gives none), at most twice and only when the wait is 10 seconds or less. A 429 means Taiga refused the request
+  before doing anything, so a write is sent again too; any other failure of a write is still never repeated. When the
+  wait is longer, the error says `Taiga is limiting the requests of this user (429) ... Wait 120 seconds and call again.`
 - The side menu of the wiki: `taiga_wiki_create` puts a link to the new page there (`title`, the slug when left
   out), `taiga_wiki_get` gives its name as `menu`, and `taiga_wiki_delete` removes the link with the page. A role
   without `add_wiki_link` still creates the page, with `menu: null` and a `warning` that says why. A deletion
