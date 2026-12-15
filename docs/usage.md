@@ -466,7 +466,7 @@ can be a task with no user story, in the row of a sprint: `taiga_tasks_create` w
 - **Sprints.** `taiga_sprints_list` asks Taiga for up to 200 sprints.
 - **Long histories.** `taiga_items_get` with `include` loads up to 1,000 history entries in one answer.
 - **Call rate.** The server runs at most 120 tools a minute and answers the next call with the time to wait.
-- **Time limit.** A request to Taiga that takes more than 120 seconds is stopped, and the tool answers with an
+- **Time limit.** A request to Taiga that takes more than 30 seconds (60 for the file of an attachment) is stopped, and the tool answers with an
   error.
 - **No undo.** The server has no tool that undoes an edit, and a deletion is for good: Taiga keeps no trash.
 - **Not covered.** Epics, timelines, notifications, statistics, custom fields, and the links of the side menu of
@@ -484,7 +484,7 @@ can be a task with no user story, in the row of a sprint: `taiga_tasks_create` w
 | `NODE_TLS_REJECT_UNAUTHORIZED=0 is set: ...` on stderr at start | The environment of the server turns the check of TLS certificates off | Remove that variable: with it, whoever intercepts the connection to Taiga reads the token. On a network with TLS inspection, use `NODE_EXTRA_CA_CERTS` instead |
 | `TAIGA_DELETE=1 needs TAIGA_WRITE=1: ...` | Deleting was turned on without writing | Set both variables, or neither |
 | `Taiga API unreachable at ...: fetch failed: ...` | No network, a VPN that is off, Taiga down, a wrong address, or a network that replaces TLS certificates. A read was already tried twice; a write was sent once, and the error says to read the item before sending it again. The error tells the model to say that the server cannot reach Taiga | Open the address in the browser. When it opens, ask again; if it still fails, start the server again in the client. On a network with TLS inspection, point `NODE_EXTRA_CA_CERTS` to the `.pem` file of its authority |
-| `Taiga API unreachable at ...: The operation was aborted due to timeout` | Taiga took more than 120 seconds to answer | Ask again. If it repeats, check the network and your Taiga |
+| `Taiga API unreachable at ...: The operation was aborted due to timeout` | Taiga took more than 30 seconds to answer | Ask again. If it repeats, check the network and your Taiga |
 | `Unknown ... status "X". Valid: ...` | A name that does not exist in that project | Use one of the names in the message |
 | `"X" is not a member of this project` | A person outside the project, or another spelling | The message lists the valid usernames |
 | The model says it cannot create or edit | The server was started without `TAIGA_WRITE=1` | Add the variable and restart the server |

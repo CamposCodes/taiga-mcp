@@ -93,7 +93,7 @@ create tool twice creates two items, and a repeated edit with a `comment` leaves
 - `The answer to <method> <path> is larger than the 33554432 bytes this server accepts.`, when an answer of the
   API passes 32 MB: the bytes are counted as they arrive, and the request is dropped at that point.
 - `Taiga API unreachable at https://taiga.example.com/api/v1: The operation was aborted due to timeout. Tell the user that this server cannot reach Taiga right now, so its tools will not work until it can: Taiga may be down, or the network or the VPN of this machine may be off. Once the address opens in the browser, ask again; if it still fails, start this server again in the client.`,
-  when Taiga takes more than 120 seconds to answer. A request whose time ran out is not sent again; when it was a
+  when Taiga takes more than 30 seconds to answer (60 for the file of an attachment). A request whose time ran out is not sent again; when it was a
   write, the sentence about the request sent once comes before `Tell the user`.
 - A refusal from Taiga, in Taiga's own words when it gives them. A 400 that names fields becomes
   `Taiga refused <parameter>: <what Taiga said>`, with the name of the parameter of the tool. Any other comes as

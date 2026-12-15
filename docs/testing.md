@@ -103,64 +103,66 @@ Node 20 or newer. `npm run coverage` runs the scenarios itself, so in a hurry it
 | S49 | The history names the fields as the tools do, and leaves out the order of the boards | Errors |
 | S50 | A read that does not get through is sent once more, and answers as if nothing had happened | Errors |
 | S51 | When the second try fails too, the error says that Taiga cannot be reached and what to tell the user | Errors |
-| S52 | Without TAIGA_WRITE nothing but GET leaves the server, and it stops when its input closes | Errors |
-| S53 | TAIGA_WRITE=1 adds 11 tools that write, and none that deletes | Writing |
-| S54 | TAIGA_WRITE and TAIGA_DELETE are on with 1 or with true, and with nothing else | Writing |
-| S55 | A task that would be on no board is refused before anything is sent | Writing |
-| S56 | taiga_tasks_create sends names as ids and answers with the number and the address | Writing |
-| S57 | With TAIGA_WEB_URL the addresses given to people use the site, and the API is still asked at TAIGA_URL | Writing |
-| S58 | A write that does not get through is not sent again, and the error says to read the item first | Writing |
-| S59 | taiga_tasks_update moves and edits: what is not said is not sent, and "none" empties | Writing |
-| S60 | taiga_userstories_create takes the statuses of user stories, and "backlog" is a place for it | Writing |
-| S61 | taiga_userstories_update moves a user story on the kanban and between sprints | Writing |
-| S62 | An edit that replaces a description or the tags needs the version that was read, and is refused if the item changed | Writing |
-| S63 | A refusal for an old version does not give the current version, and reading again and sending the version read goes through | Writing |
-| S64 | taiga_issues_create and taiga_issues_update take type, severity and priority by name | Writing |
-| S65 | An edit of the wrong kind, of nothing or of an unknown name is refused before anything is sent | Writing |
-| S66 | What Taiga refuses in a write comes back with the fields at fault | Writing |
-| S67 | A creation that may have reached Taiga says to look for it by its title before creating it again | Writing |
-| S68 | What Taiga refuses in a write names the parameters of the tool, not the fields of Taiga | Writing |
-| S69 | A due date or a sprint day that is no real date is refused before anything is sent | Writing |
-| S70 | A sprint name or a wiki slug that is taken says which tool reads what is there | Writing |
-| S71 | taiga_wiki_create and taiga_wiki_update create a page and replace its text with the version that was read | Writing |
-| S72 | taiga_wiki_create without the permission to add a link creates the page with no link and a warning | Writing |
-| S73 | taiga_sprints_create and taiga_sprints_update create a sprint, change its days and close it | Writing |
-| S74 | taiga_attachments_add sends a file to a task, a user story or an issue, as a form | Writing |
-| S75 | taiga_attachments_add refuses what is not a file | Writing |
-| S76 | taiga_attachments_add refuses a file that looks like a credential | Writing |
-| S77 | taiga_attachments_add refuses the keys and credentials of a known name, whatever the case, and sends a plain backup | Writing |
-| S78 | A change the role does not allow is refused before anything is sent, with what the role allows instead | Permissions |
-| S79 | What the role does allow goes through: a task, an edit it may make, a comment alone | Permissions |
-| S80 | A refusal that comes from Taiga itself asks the same of the model | Permissions |
-| S81 | Every change that reached Taiga and every tool error leaves a line on stderr | Permissions |
-| S82 | The token is in nothing the writing server says | Permissions |
-| S83 | TAIGA_DELETE=1 adds the three tools that delete, marked as destructive | Deleting |
-| S84 | In full mode tools/list asks the client to ask the user on the four tools that delete or send a file, and marks taiga_sprints_update as destructive | Deleting |
-| S85 | docs/tools.md describes exactly the tools and the parameters that tools/list gives, in the same order | Deleting |
-| S86 | The first call of taiga_items_delete deletes nothing: it shows the item and gives a random code | Deleting |
-| S87 | A code the server did not give for that item, as it is now, deletes nothing | Deleting |
-| S88 | With the code of the first call the item is deleted, whatever its kind, and the code works once | Deleting |
-| S89 | taiga_wiki_delete shows the page first and deletes it only with the code | Deleting |
-| S90 | taiga_sprints_delete shows the sprint and its user stories first and deletes it only with the code | Deleting |
-| S91 | A wiki page whose link is the 31st of the project shows it as its menu, and loses it when it is deleted | Deleting |
-| S92 | taiga_wiki_delete deletes the link before the page: a link that fails keeps the page, and a page that fails after its link says the link is gone | Deleting |
-| S93 | In a role without view_wiki_links the wiki page has no menu field, and its deletion neither reads nor deletes a link | Deleting |
-| S94 | A wiki page with two links in the menu loses both, and when the second fails the error says the first is gone | Deleting |
-| S95 | A wiki page with no link whose deletion fails gives the error of Taiga as it came | Deleting |
-| S96 | A list that never ends is not answered from, and an answer that is no list is refused | Deleting |
-| S97 | The first call of taiga_items_delete shows all the 201 tasks of a user story | Deleting |
-| S98 | A Taiga that ignores x-disable-pagination is read page by page, with 1,000 to a page, and the list still comes whole | Deleting |
-| S99 | A role that may not delete is told so on the first call, with what it may do instead | Deleting |
-| S100 | A client that can ask its user is made to ask, and nothing is deleted without the yes given there | Deleting |
-| S101 | On the 2026-07-28 revision the question goes out in the answer and the yes comes in with the call made again | Deleting |
-| S102 | A line break in a subject or a name reaches neither the question put to the user nor a line of the trail | Deleting |
-| S103 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
-| S104 | Every answer that is data said the same as text and as structured content | Limits and documents |
-| S105 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
-| S106 | manifest.json of the Claude Desktop extension names this version, the five variables, the privacy policy and the read tools | Limits and documents |
-| S107 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
-| S108 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
-| S109 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
+| S52 | A request Taiga never answers ends in 30 seconds with an error that says the time ran out | Errors |
+| S53 | A call the client cancels closes the request to Taiga at once | Errors |
+| S54 | Without TAIGA_WRITE nothing but GET leaves the server, and it stops when its input closes | Errors |
+| S55 | TAIGA_WRITE=1 adds 11 tools that write, and none that deletes | Writing |
+| S56 | TAIGA_WRITE and TAIGA_DELETE are on with 1 or with true, and with nothing else | Writing |
+| S57 | A task that would be on no board is refused before anything is sent | Writing |
+| S58 | taiga_tasks_create sends names as ids and answers with the number and the address | Writing |
+| S59 | With TAIGA_WEB_URL the addresses given to people use the site, and the API is still asked at TAIGA_URL | Writing |
+| S60 | A write that does not get through is not sent again, and the error says to read the item first | Writing |
+| S61 | taiga_tasks_update moves and edits: what is not said is not sent, and "none" empties | Writing |
+| S62 | taiga_userstories_create takes the statuses of user stories, and "backlog" is a place for it | Writing |
+| S63 | taiga_userstories_update moves a user story on the kanban and between sprints | Writing |
+| S64 | An edit that replaces a description or the tags needs the version that was read, and is refused if the item changed | Writing |
+| S65 | A refusal for an old version does not give the current version, and reading again and sending the version read goes through | Writing |
+| S66 | taiga_issues_create and taiga_issues_update take type, severity and priority by name | Writing |
+| S67 | An edit of the wrong kind, of nothing or of an unknown name is refused before anything is sent | Writing |
+| S68 | What Taiga refuses in a write comes back with the fields at fault | Writing |
+| S69 | A creation that may have reached Taiga says to look for it by its title before creating it again | Writing |
+| S70 | What Taiga refuses in a write names the parameters of the tool, not the fields of Taiga | Writing |
+| S71 | A due date or a sprint day that is no real date is refused before anything is sent | Writing |
+| S72 | A sprint name or a wiki slug that is taken says which tool reads what is there | Writing |
+| S73 | taiga_wiki_create and taiga_wiki_update create a page and replace its text with the version that was read | Writing |
+| S74 | taiga_wiki_create without the permission to add a link creates the page with no link and a warning | Writing |
+| S75 | taiga_sprints_create and taiga_sprints_update create a sprint, change its days and close it | Writing |
+| S76 | taiga_attachments_add sends a file to a task, a user story or an issue, as a form | Writing |
+| S77 | taiga_attachments_add refuses what is not a file | Writing |
+| S78 | taiga_attachments_add refuses a file that looks like a credential | Writing |
+| S79 | taiga_attachments_add refuses the keys and credentials of a known name, whatever the case, and sends a plain backup | Writing |
+| S80 | A change the role does not allow is refused before anything is sent, with what the role allows instead | Permissions |
+| S81 | What the role does allow goes through: a task, an edit it may make, a comment alone | Permissions |
+| S82 | A refusal that comes from Taiga itself asks the same of the model | Permissions |
+| S83 | Every change that reached Taiga and every tool error leaves a line on stderr | Permissions |
+| S84 | The token is in nothing the writing server says | Permissions |
+| S85 | TAIGA_DELETE=1 adds the three tools that delete, marked as destructive | Deleting |
+| S86 | In full mode tools/list asks the client to ask the user on the four tools that delete or send a file, and marks taiga_sprints_update as destructive | Deleting |
+| S87 | docs/tools.md describes exactly the tools and the parameters that tools/list gives, in the same order | Deleting |
+| S88 | The first call of taiga_items_delete deletes nothing: it shows the item and gives a random code | Deleting |
+| S89 | A code the server did not give for that item, as it is now, deletes nothing | Deleting |
+| S90 | With the code of the first call the item is deleted, whatever its kind, and the code works once | Deleting |
+| S91 | taiga_wiki_delete shows the page first and deletes it only with the code | Deleting |
+| S92 | taiga_sprints_delete shows the sprint and its user stories first and deletes it only with the code | Deleting |
+| S93 | A wiki page whose link is the 31st of the project shows it as its menu, and loses it when it is deleted | Deleting |
+| S94 | taiga_wiki_delete deletes the link before the page: a link that fails keeps the page, and a page that fails after its link says the link is gone | Deleting |
+| S95 | In a role without view_wiki_links the wiki page has no menu field, and its deletion neither reads nor deletes a link | Deleting |
+| S96 | A wiki page with two links in the menu loses both, and when the second fails the error says the first is gone | Deleting |
+| S97 | A wiki page with no link whose deletion fails gives the error of Taiga as it came | Deleting |
+| S98 | A list that never ends is not answered from, and an answer that is no list is refused | Deleting |
+| S99 | The first call of taiga_items_delete shows all the 201 tasks of a user story | Deleting |
+| S100 | A Taiga that ignores x-disable-pagination is read page by page, with 1,000 to a page, and the list still comes whole | Deleting |
+| S101 | A role that may not delete is told so on the first call, with what it may do instead | Deleting |
+| S102 | A client that can ask its user is made to ask, and nothing is deleted without the yes given there | Deleting |
+| S103 | On the 2026-07-28 revision the question goes out in the answer and the yes comes in with the call made again | Deleting |
+| S104 | A line break in a subject or a name reaches neither the question put to the user nor a line of the trail | Deleting |
+| S105 | A burst of calls is cut at the limit, and the refusal says how long to wait | Limits and documents |
+| S106 | Every answer that is data said the same as text and as structured content | Limits and documents |
+| S107 | package.json and server.json name the same server, the same version and the same variables | Limits and documents |
+| S108 | manifest.json of the Claude Desktop extension names this version, the five variables, the privacy policy and the read tools | Limits and documents |
+| S109 | docs/readme.md and docs/readme.pt-br.md list every tool with its parameters, as tools/list gives them | Limits and documents |
+| S110 | Every link between the documents leads to a file and a heading that exist, in the same upper and lower case | Limits and documents |
+| S111 | docs/testing.md lists exactly these scenarios, in this order | Limits and documents |
 
 What the scenarios use, in the simulated Taiga:
 
@@ -206,8 +208,8 @@ The lines are those of `dist/index.js`, the file that runs. The four that are no
 
 What the scenarios do not prove:
 
-- **The time limit.** Every request to Taiga has a limit of 120 seconds. The option is on the line that is run, but
-  no scenario waits two minutes to see it fire.
+- **The time limit of a download.** The file of an attachment has 60 seconds; no scenario waits for it. The 30
+  seconds of a request to the API are waited for once.
 - **Other systems, on this machine.** The run above was on Windows. The mode of the temp folder is checked only on
   Linux and macOS, the refusal of the profile folder only on Windows and macOS, the refusal of `/proc` only on
   Linux, and a link to a secret only where a link can be made without a privilege. Those are covered by the CI:

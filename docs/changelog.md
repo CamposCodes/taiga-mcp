@@ -43,6 +43,8 @@ and the versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- A request to Taiga has 30 seconds, where it had 120, below the time a client gives a tool; the file of an
+  attachment has 60. A call the client cancels (`notifications/cancelled`) stops its request to Taiga at once.
 - Errors that say what to do next: an unknown project names the value and `taiga_projects_list`; a creation that
   may have reached Taiga says to look for it by its title before creating it again; a page past the end gives the
   last page; a 400 of Taiga names the parameter of the tool (`dueDate`, `sprint`, `userStory`, `assignee`,

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
@@ -31,7 +32,8 @@ const TEXTS = /^(txt|md|log|csv|tsv|json|xml|ya?ml|sql|html?|css|js|ts|py|java|c
 const MAX_FILE = 25 * 1024 * 1024;
 const MAX_IMAGE = 3.5 * 1024 * 1024;
 const MAX_TEXT = 50_000;
-const TIMEOUT = 120_000;
+const TIMEOUT = 30_000;
+const DOWNLOAD_TIMEOUT = 60_000;
 const MAX_ANSWER = 32 * 1024 * 1024;
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 50;
@@ -40,6 +42,19 @@ const DELETE_WINDOW = 10 * 60_000;
 
 const oneLine = (text: unknown) => String(text).replace(/\s*[\r\n]+\s*/g, " ");
 const trail = (what: string) => console.error(`taiga-mcp: ${new Date().toISOString()} ${oneLine(what)}`);
+
+const cancelled = new AsyncLocalStorage<AbortSignal | undefined>();
+const limit = (ms: number) => {
+  const signal = cancelled.getStore();
+  return signal ? AbortSignal.any([AbortSignal.timeout(ms), signal]) : AbortSignal.timeout(ms);
+};
+
+function cancellable(server: McpServer): McpServer {
+  const register = server.registerTool.bind(server) as (...args: any[]) => unknown;
+  (server as any).registerTool = (name: string, config: unknown, handler: (...args: any[]) => unknown) =>
+    register(name, config, (args: unknown, ctx: any) => cancelled.run(ctx?.mcpReq?.signal, () => handler(args, ctx)));
+  return server;
+}
 
 let windowStart = 0;
 let calls = 0;
@@ -153,7 +168,7 @@ class TaigaClient {
     if (url.protocol !== "https:" && url.protocol !== "http:") {
       throw new Error(`The address of the attachment is not an http(s) one (${url.protocol}): it was not opened.`);
     }
-    const response = await reach(true, "Attachment unreachable", () => fetch(url, { signal: AbortSignal.timeout(TIMEOUT) }));
+    const response = await reach(true, "Attachment unreachable", () => fetch(url, { signal: limit(DOWNLOAD_TIMEOUT) }));
     if (!response.ok) {
       throw new Error(`${response.status} ${response.statusText} on the file of the attachment`);
     }
@@ -184,7 +199,7 @@ class TaigaClient {
           ...extraHeaders,
         },
         body: payload === undefined ? undefined : form ? payload : JSON.stringify(payload),
-        signal: AbortSignal.timeout(TIMEOUT),
+        signal: limit(TIMEOUT),
       }),
       method === "POST",
     );
@@ -269,7 +284,7 @@ async function reach(read: boolean, what: string, send: () => Promise<Response>,
     try {
       return await send();
     } catch (error) {
-      if (!read || (error as Error).name === "TimeoutError") throw error;
+      if (!read || (error as Error).name === "TimeoutError" || cancelled.getStore()?.aborted) throw error;
       again = true;
       return await send();
     }
@@ -1808,7 +1823,7 @@ async function main() {
   }
   serveStdio(() => {
     const server = new McpServer({ name: "taiga-mcp", version: "0.4.0" }, { instructions: instructions(write, remove) });
-    registerTools(server, client);
+    registerTools(cancellable(server), client);
     if (write) {
       registerWriting(server, client, remove);
     }

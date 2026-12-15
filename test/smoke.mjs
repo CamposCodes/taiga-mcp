@@ -133,6 +133,7 @@ const routes = {
   'DELETE /issues/300': () => answer(204, ''),
 }
 const drop = { GET: 0, POST: 0, PATCH: 0, DELETE: 0 }
+const hanging = { open: 0, closed: 0 }
 const fake = createServer(async (req, res) => {
   if (drop[req.method] > 0) {
     drop[req.method]--
@@ -144,6 +145,10 @@ const fake = createServer(async (req, res) => {
   const type = req.headers['content-type'] ?? ''
   const body = type.startsWith('application/json') ? JSON.parse(sent) : sent || undefined
   seen.push({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), auth: req.headers.authorization, type, body })
+  if (url.searchParams.get('slug') === 'hang') {
+    hanging.open++
+    return res.on('close', () => { hanging.open--; hanging.closed++ })
+  }
   if (media[url.pathname]) {
     const allowed = url.searchParams.get('token') === 'k'
     res.writeHead(allowed ? 200 : 403)
@@ -232,7 +237,8 @@ function start(token, extra = {}, can = {}) {
   const stop = async () => { child.stdin.end(); assert.equal(await exited, 0) }
   const kill = async () => { child.kill(); await exited }
   const until = async (pattern) => { for (let i = 0; i < 200 && !pattern.test(err); i++) await new Promise((r) => setTimeout(r, 25)); assert.match(err, pattern) }
-  return { rpc, raw, call, open, stop, kill, until, exited, asked, answers, stderr: () => err, wrote: () => out + err }
+  const write = (message) => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n')
+  return { rpc, raw, call, open, stop, kill, write, until, exited, asked, answers, stderr: () => err, wrote: () => out + err }
 }
 
 const done = []
@@ -587,6 +593,24 @@ await scenario('When the second try fails too, the error says that Taiga cannot 
   assert.equal(drop.GET, 0)
   assert.match(s.stderr(), /Z tool error: Taiga API unreachable at /)
   assert.equal((await s.call('taiga_projects_get', { project: 'my-project' })).slug, 'my-project')
+})
+await scenario('A request Taiga never answers ends in 30 seconds with an error that says the time ran out', async () => {
+  const began = Date.now()
+  const { error } = await s.call('taiga_projects_get', { project: 'hang' })
+  assert.ok(Date.now() - began < 35_000, String(Date.now() - began))
+  assert.match(error, /^Taiga API unreachable at .+: The operation was aborted due to timeout\. Tell the user/)
+})
+await scenario('A call the client cancels closes the request to Taiga at once', async () => {
+  const closed = hanging.closed
+  s.write({ id: 9999, method: 'tools/call', params: { name: 'taiga_projects_get', arguments: { project: 'hang' } } })
+  for (let i = 0; i < 100 && hanging.open === 0; i++) await new Promise((r) => setTimeout(r, 20))
+  assert.equal(hanging.open, 1)
+  const began = Date.now()
+  s.write({ method: 'notifications/cancelled', params: { requestId: 9999, reason: 'smoke' } })
+  for (let i = 0; i < 100 && hanging.closed === closed; i++) await new Promise((r) => setTimeout(r, 20))
+  assert.equal(hanging.closed, closed + 1)
+  assert.ok(Date.now() - began < 2000, String(Date.now() - began))
+  assert.equal((await s.call('taiga_me')).username, 'ana')
 })
 await scenario('Without TAIGA_WRITE nothing but GET leaves the server, and it stops when its input closes', async () => {
   assert.deepEqual(sent(), [])

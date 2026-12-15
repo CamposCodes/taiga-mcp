@@ -710,7 +710,7 @@ The threat model, what the server can touch and how to report a vulnerability: [
 - Writing covers user stories, tasks and issues (create, edit, move, comment, attach a file), sprints (create,
   rename, change the days, close and reopen) and wiki pages (create, replace the text) and, with
   `TAIGA_DELETE=1`, deletes them. Attachments are not deleted and the points of a user story are not set.
-- At most 120 tool calls a minute, and 120 seconds for each request to Taiga.
+- At most 120 tool calls a minute, 30 seconds for each request to Taiga and 60 for the file of an attachment. A call the client cancels stops its request to Taiga.
 - A read that does not get through is tried a second time; a write is sent once, because the first try may have
   reached Taiga. When Taiga cannot be reached, or refuses the token, the error tells the model to say so to you,
   with what to do: see [Troubleshooting](usage.md#troubleshooting).
