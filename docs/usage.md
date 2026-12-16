@@ -11,7 +11,7 @@ The server is the npm package [`@campos-codes/taiga-r2da-mcp`](https://www.npmjs
 The diagram shows the tools in their three groups: the 12 that are always there, the 11 that exist only with
 `TAIGA_WRITE=1`, and the 3 that delete, which exist only with `TAIGA_DELETE=1` on top of `TAIGA_WRITE=1`.
 
-![Map of the tools: 14 read tools always registered, 13 write tools only with TAIGA_WRITE=1, 3 delete tools only with TAIGA_WRITE=1 and TAIGA_DELETE=1](diagrams/07-tool-map.svg)
+![Map of the tools: 16 read tools always registered, 13 write tools only with TAIGA_WRITE=1, 3 delete tools only with TAIGA_WRITE=1 and TAIGA_DELETE=1](diagrams/07-tool-map.svg)
 
 <details>
 <summary>The same diagram in Mermaid, with every label</summary>

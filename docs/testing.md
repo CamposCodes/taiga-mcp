@@ -368,7 +368,7 @@ The steps:
 
 | # | Step |
 | --- | --- |
-| L01 | The server starts with the token of .env and lists 30 tools |
+| L01 | The server starts with the token of .env and lists 32 tools |
 | L02 | taiga_me, taiga_projects_list and taiga_projects_get answer in the declared shape |
 | L03 | The lists and the search answer in the declared shape on the real data |
 | L04 | taiga_wiki_list and taiga_wiki_get read the wiki of the project without changing it |

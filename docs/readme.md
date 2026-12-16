@@ -30,7 +30,7 @@ set as well, and then in two calls: the first only shows what would be deleted.
 
 ## Features
 
-- **30 tools**: 14 to read, 13 to write, 3 to delete.
+- **32 tools**: 16 to read, 13 to write, 3 to delete.
 - **Read-only by default**: writing and deleting are two separate switches, both off.
 - **Names, not ids**: the model says `"In progress"` or a username, and the server looks the id up.
 - **Short answers**: one summary line per item, with paging, so a board of hundreds of items fits in context.
@@ -269,7 +269,7 @@ The diagram shows which tools exist for each setting of the two switches.
 ```mermaid
 flowchart TD
     start(["The client starts the server"])
-    read["14 read tools: always there"]
+    read["16 read tools: always there"]
     w{"TAIGA_WRITE is 1 or true?"}
     write["13 write tools: create, edit, move, attach, epics, sprints, wiki"]
     d{"TAIGA_DELETE is 1 or true?"}
@@ -299,7 +299,7 @@ fails when the two differ. Example calls, example answers and errors of each too
 <!-- tools:start: written by "npm run docs:tools", do not edit by hand -->
 
 <details>
-<summary><b>Read tools: 14, always registered</b></summary>
+<summary><b>Read tools: 16, always registered</b></summary>
 
 - **taiga_me**
   - Title: Current user
@@ -323,6 +323,21 @@ fails when the two differ. Example calls, example answers and errors of each too
   - Parameters:
     - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
     - `closed` (boolean, optional): true: only closed sprints; false: only open
+  - Read-only: **true**
+- **taiga_sprints_get**
+  - Title: Show a sprint
+  - Description: One sprint of a project: its dates, the counts of user stories and tasks, the points, the daily series of open and ideal points (the burndown) and its user stories with status, blocked flag, points and assignee. The points and the series are what Taiga computes.
+  - Parameters:
+    - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
+    - `sprint` (string): Name, slug or id of the sprint, or "current" for the open sprint that includes today
+  - Read-only: **true**
+- **taiga_projects_timeline**
+  - Title: Show recent activity
+  - Description: What changed in a project, newest first, by anyone: who, when, which item and which fields changed (the names of the fields, not their values), and the comment if there is one. The answer has the total, for the next pages. It includes the events of items already deleted.
+  - Parameters:
+    - `project` (string): Project slug or id, as returned by taiga_projects_list (e.g. "my-project")
+    - `page` (integer, optional): Page number, default 1
+    - `size` (integer, optional): Events per page, default 20
   - Read-only: **true**
 - **taiga_userstories_list**
   - Title: List user stories

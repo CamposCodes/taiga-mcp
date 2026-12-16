@@ -1196,6 +1196,150 @@ function registerTools(server: McpServer, client: TaigaClient) {
   );
 
   server.registerTool(
+    "taiga_sprints_get",
+    {
+      title: "Show a sprint",
+      description:
+        "One sprint of a project: its dates, the counts of user stories and tasks, the points, the daily series of open and " +
+        "ideal points (the burndown) and its user stories with status, blocked flag, points and assignee. The points and the " +
+        "series are what Taiga computes.",
+      inputSchema: z.strictObject({
+        project,
+        sprint: z.string().min(1).describe('Name, slug or id of the sprint, or "current" for the open sprint that includes today'),
+      }),
+      outputSchema: z.object({
+        project: z.string().describe("Slug of the project"),
+        name: z.string(),
+        start: text,
+        finish: text,
+        closed: z.boolean(),
+        current: z.boolean().describe("true for an open sprint that includes today"),
+        userStories: z.object({ total: z.number(), done: z.number() }),
+        tasks: z.object({ total: z.number(), done: z.number() }),
+        points: z.object({ total: count, done: count }),
+        days: z.array(z.object({ day: z.string(), openPoints: count, optimalPoints: count })),
+        items: z.array(
+          z.object({
+            ref: z.number(),
+            subject: z.string(),
+            status: text,
+            closed: z.boolean(),
+            blocked: z.boolean(),
+            points: count,
+            assignee: text,
+          }),
+        ),
+        note: z.string().optional(),
+      }),
+      annotations: READ,
+    },
+    ({ project, sprint }) =>
+      run(async () => {
+        const p = await loadProject(client, project);
+        const resolved = await shortcuts(client, p, { sprint });
+        const id = sprintId(p, resolved.sprint);
+        const milestone = await client.get(`/milestones/${id}`);
+        const stats = await client.get(`/milestones/${id}/stats`);
+        const sum = (values: unknown[]) => values.reduce<number>((total, value) => total + (Number(value) || 0), 0);
+        const totalPoints: unknown = stats.total_points;
+        const completedPoints: unknown = stats.completed_points;
+        const totals = totalPoints && typeof totalPoints === "object" && !Array.isArray(totalPoints) ? Object.values(totalPoints) : [];
+        const stories: any[] = milestone.user_stories ?? [];
+        const noPoints = stories.every((story) => !Number(story.total_points));
+        return {
+          project: p.slug,
+          name: milestone.name,
+          start: milestone.estimated_start,
+          finish: milestone.estimated_finish,
+          closed: Boolean(milestone.closed),
+          current: running([milestone]).length === 1,
+          userStories: { total: stats.total_userstories ?? stories.length, done: stats.completed_userstories ?? stories.filter((story) => story.is_closed).length },
+          tasks: { total: stats.total_tasks ?? 0, done: stats.completed_tasks ?? 0 },
+          points: {
+            total: totals.length ? sum(totals) : (milestone.total_points ?? null),
+            done: Array.isArray(completedPoints) && completedPoints.length ? sum(completedPoints) : (milestone.closed_points ?? null),
+          },
+          days: (stats.days ?? []).map((entry: any) => ({ day: entry.day, openPoints: entry.open_points ?? null, optimalPoints: entry.optimal_points ?? null })),
+          items: stories.map((story) => ({
+            ref: story.ref,
+            subject: story.subject,
+            status: story.status_extra_info?.name ?? null,
+            closed: Boolean(story.is_closed),
+            blocked: Boolean(story.is_blocked),
+            points: story.total_points ?? null,
+            assignee: story.assigned_to_extra_info?.username ?? null,
+          })),
+          ...(noPoints ? { note: "The points and the daily series are at zero because the user stories of this sprint have no points." } : {}),
+        };
+      }),
+  );
+
+  server.registerTool(
+    "taiga_projects_timeline",
+    {
+      title: "Show recent activity",
+      description:
+        "What changed in a project, newest first, by anyone: who, when, which item and which fields changed (the names of " +
+        "the fields, not their values), and the comment if there is one. The answer has the total, for the next pages. It " +
+        "includes the events of items already deleted.",
+      inputSchema: z.strictObject({
+        project,
+        page: z.number().int().min(1).optional().describe("Page number, default 1"),
+        size: z.number().int().min(1).max(50).optional().describe("Events per page, default 20"),
+      }),
+      outputSchema: z.object({
+        project: z.string().describe("Slug of the project"),
+        total: z.number(),
+        page: z.number(),
+        size: z.number(),
+        events: z.array(
+          z.object({
+            at: text,
+            user: text,
+            action: z.string().describe('"created", "changed", "deleted" or the raw last part of the event type'),
+            type: z.string().describe('"us", "task", "issue", "epic", "sprint", "wiki" or the raw part of the event type'),
+            ref: count,
+            subject: text,
+            changed: z.array(z.string()).describe("Names of the fields that changed"),
+            comment: text,
+          }),
+        ),
+      }),
+      annotations: READ,
+    },
+    ({ project, page = 1, size = 20 }) =>
+      run(async () => {
+        const p = await loadProject(client, project);
+        const result = await pageOf(client, `/timeline/project/${p.id}`, { page, page_size: size });
+        const types: Record<string, string> = { userstory: "us", task: "task", issue: "issue", epic: "epic", milestone: "sprint", wikipage: "wiki" };
+        const actions: Record<string, string> = { create: "created", change: "changed", delete: "deleted" };
+        return {
+          project: p.slug,
+          total: result.total,
+          page,
+          size,
+          events: result.items.map((event: any) => {
+            const [, kind = "", verb = ""] = String(event.event_type ?? "").split(".");
+            const data = event.data ?? {};
+            const target = data[kind];
+            const known = kind in types;
+            const diff = data.values_diff;
+            return {
+              at: event.created ?? null,
+              user: data.user?.username ?? null,
+              action: actions[verb] ?? verb,
+              type: types[kind] ?? kind,
+              ref: known && typeof target?.ref === "number" ? target.ref : null,
+              subject: known ? ((kind === "wikipage" ? target?.slug : kind === "milestone" ? target?.name : target?.subject) ?? null) : null,
+              changed: diff && typeof diff === "object" ? Object.keys(diff) : [],
+              comment: typeof data.comment === "string" && data.comment ? data.comment : null,
+            };
+          }),
+        };
+      }),
+  );
+
+  server.registerTool(
     "taiga_userstories_list",
     {
       title: "List user stories",

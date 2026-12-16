@@ -86,6 +86,8 @@
     { "name": "taiga_projects_list", "description": "Projects the current user is a member of" },
     { "name": "taiga_projects_get", "description": "One project: statuses, members, sprints and what the user may do in it" },
     { "name": "taiga_sprints_list", "description": "Sprints of a project with dates, user stories and points" },
+    { "name": "taiga_sprints_get", "description": "One sprint with its counts, points, burndown and user stories" },
+    { "name": "taiga_projects_timeline", "description": "Recent activity of a project" },
     { "name": "taiga_userstories_list", "description": "User stories of a project, with filters" },
     { "name": "taiga_tasks_list", "description": "Tasks of a project, with filters" },
     { "name": "taiga_issues_list", "description": "Issues of a project, with filters" },

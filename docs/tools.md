@@ -8,7 +8,7 @@ Every tool the server registers, with its parameters, an example call, an exampl
   examples only `ref`, `subject` and `url` follow the call.
 - `npm test` fails when this file and `tools/list` disagree on a tool name or a parameter name.
 
-The 14 read tools are always registered. The 13 write tools are registered only when the server starts with
+The 16 read tools are always registered. The 13 write tools are registered only when the server starts with
 `TAIGA_WRITE=1`, and the three tools that delete only with `TAIGA_DELETE=1` on top of it.
 
 ## Conventions
@@ -278,6 +278,67 @@ Sprints of a project with dates, open and closed user stories and points. Newest
 
 The server reads every sprint of the project and sorts them by start date, newest first; a sprint with
 no start date comes last.
+
+### `taiga_sprints_get`
+
+One sprint of a project: its dates, the counts of user stories and tasks, the points, the daily series of open and ideal points (the burndown) and its user stories with status, blocked flag, points and assignee. The points and the series are what Taiga computes.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project` | string | yes | Project slug or id, as returned by taiga_projects_list (e.g. "my-project") |
+| `sprint` | string | yes | Name, slug or id of the sprint, or "current" for the open sprint that includes today |
+
+```json
+{ "project": "my-project", "sprint": "current" }
+```
+
+```json
+{
+  "project": "my-project",
+  "name": "Sprint 12",
+  "start": "2026-10-09",
+  "finish": "2026-10-16",
+  "closed": false,
+  "current": true,
+  "userStories": { "total": 2, "done": 1 },
+  "tasks": { "total": 3, "done": 1 },
+  "points": { "total": 8, "done": 3 },
+  "days": [
+    { "day": "2026-10-09", "openPoints": 8, "optimalPoints": 8 },
+    { "day": "2026-10-10", "openPoints": 5, "optimalPoints": 6.9 }
+  ],
+  "items": [
+    { "ref": 12, "subject": "Login page", "status": "In progress", "closed": false, "blocked": false, "points": 5, "assignee": "Ana Rocha" }
+  ]
+}
+```
+
+### `taiga_projects_timeline`
+
+What changed in a project, newest first, by anyone: who, when, which item and which fields changed (the names of the fields, not their values), and the comment if there is one. The answer has the total, for the next pages. It includes the events of items already deleted.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project` | string | yes | Project slug or id, as returned by taiga_projects_list (e.g. "my-project") |
+| `page` | number | no | Page number, default 1 |
+| `size` | number | no | Events per page, default 20 |
+
+```json
+{ "project": "my-project", "size": 2 }
+```
+
+```json
+{
+  "project": "my-project",
+  "total": 41,
+  "page": 1,
+  "size": 2,
+  "events": [
+    { "at": "2026-10-09T15:30:00Z", "user": "Ana Rocha", "action": "changed", "type": "us", "ref": 12, "subject": "Login page", "changed": ["status", "description"], "comment": "mudei" },
+    { "at": "2026-10-09T15:00:00Z", "user": "Ana Rocha", "action": "created", "type": "task", "ref": 13, "subject": "Form", "changed": [] }
+  ]
+}
+```
 
 ### `taiga_userstories_list`
 

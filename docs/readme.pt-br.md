@@ -33,7 +33,7 @@ está em inglês.
 
 ## Recursos
 
-- **30 tools**: 14 de leitura, 13 de escrita, 3 de exclusão.
+- **32 tools**: 16 de leitura, 13 de escrita, 3 de exclusão.
 - **Somente leitura por padrão**: escrever e excluir são duas chaves separadas, as duas desligadas.
 - **Nomes, não ids**: o modelo diz `"In progress"` ou um nome de usuário, e o servidor encontra o id.
 - **Respostas curtas**: uma linha de resumo por item, com paginação, para um quadro de centenas de itens caber
@@ -278,7 +278,7 @@ O diagrama mostra quais tools existem para cada ajuste das duas chaves.
 ```mermaid
 flowchart TD
     start(["O cliente inicia o servidor"])
-    read["14 tools de leitura: sempre presentes"]
+    read["16 tools de leitura: sempre presentes"]
     w{"TAIGA_WRITE é 1 ou true?"}
     write["13 tools de escrita: criar, editar, mover, anexar, épicos, sprints, wiki"]
     d{"TAIGA_DELETE é 1 ou true?"}
@@ -309,7 +309,7 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
 <!-- tools:start: escrito por "npm run docs:tools", não edite à mão -->
 
 <details>
-<summary><b>Tools de leitura: 14, sempre registradas</b></summary>
+<summary><b>Tools de leitura: 16, sempre registradas</b></summary>
 
 - **taiga_me**
   - Título: Usuário atual
@@ -333,6 +333,21 @@ em inglês. Exemplos de chamada, exemplos de resposta e erros de cada tool estã
   - Parâmetros:
     - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
     - `closed` (boolean, opcional): true: só sprints fechadas; false: só abertas
+  - Somente leitura: **true**
+- **taiga_sprints_get**
+  - Título: Mostrar uma sprint
+  - Descrição: Uma sprint de um projeto: as datas, as contagens de histórias e tarefas, os pontos, a série diária de pontos em aberto e ideais (o burndown) e as histórias com status, bloqueio, pontos e responsável. Os pontos e a série são os que o Taiga calcula.
+  - Parâmetros:
+    - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
+    - `sprint` (string): Nome, slug ou id da sprint, ou "current" para a sprint aberta que inclui hoje
+  - Somente leitura: **true**
+- **taiga_projects_timeline**
+  - Título: Mostrar a atividade recente
+  - Descrição: O que mudou num projeto, do mais novo para o mais antigo, por qualquer pessoa: quem, quando, qual item e quais campos mudaram (os nomes dos campos, não os valores), e o comentário se houver. A resposta traz o total, para as próximas páginas. Inclui os eventos de itens já excluídos.
+  - Parâmetros:
+    - `project` (string): Slug ou id do projeto, como devolvido por taiga_projects_list (por exemplo "my-project")
+    - `page` (integer, opcional): Número da página, 1 por padrão
+    - `size` (integer, opcional): Eventos por página, padrão 20
   - Somente leitura: **true**
 - **taiga_userstories_list**
   - Título: Listar histórias de usuário

@@ -141,5 +141,11 @@
   "Why the epic is blocked, which blocks it; \"none\" unblocks it": "Por que o épico está bloqueado, o que o bloqueia; \"none\" o desbloqueia",
   "Comment to leave on the epic, Markdown": "Comentário a deixar no épico, em Markdown",
   "Version of the epic as taiga_epics_get gave it. Required with description or tags, which replace what is there": "Versão do épico como taiga_epics_get devolveu. Obrigatória com description ou tags, que substituem o que existe",
-  "Numbers of user stories to take out of the epic": "Números das histórias a tirar do épico"
+  "Numbers of user stories to take out of the epic": "Números das histórias a tirar do épico",
+  "Name, slug or id of the sprint, or \"current\" for the open sprint that includes today": "Nome, slug ou id da sprint, ou \"current\" para a sprint aberta que inclui hoje",
+  "Show a sprint": "Mostrar uma sprint",
+  "One sprint of a project: its dates, the counts of user stories and tasks, the points, the daily series of open and ideal points (the burndown) and its user stories with status, blocked flag, points and assignee. The points and the series are what Taiga computes.": "Uma sprint de um projeto: as datas, as contagens de histórias e tarefas, os pontos, a série diária de pontos em aberto e ideais (o burndown) e as histórias com status, bloqueio, pontos e responsável. Os pontos e a série são os que o Taiga calcula.",
+  "Events per page, default 20": "Eventos por página, padrão 20",
+  "Show recent activity": "Mostrar a atividade recente",
+  "What changed in a project, newest first, by anyone: who, when, which item and which fields changed (the names of the fields, not their values), and the comment if there is one. The answer has the total, for the next pages. It includes the events of items already deleted.": "O que mudou num projeto, do mais novo para o mais antigo, por qualquer pessoa: quem, quando, qual item e quais campos mudaram (os nomes dos campos, não os valores), e o comentário se houver. A resposta traz o total, para as próximas páginas. Inclui os eventos de itens já excluídos."
 }

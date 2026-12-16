@@ -53,7 +53,7 @@ The diagram shows what the server does between being started and being ready, an
 the write tools and the delete tools are taken. The drawing groups the start checks into one step and the Mermaid
 version shows each of them.
 
-![Start sequence of taiga-mcp: start checks, the 14 read tools, the 13 write tools behind TAIGA_WRITE and the 3 delete tools behind TAIGA_DELETE](diagrams/02-startup-write-gate.svg)
+![Start sequence of taiga-mcp: start checks, the 16 read tools, the 13 write tools behind TAIGA_WRITE and the 3 delete tools behind TAIGA_DELETE](diagrams/02-startup-write-gate.svg)
 
 <details>
 <summary>The same diagram in Mermaid, with every label</summary>
@@ -72,7 +72,7 @@ flowchart TD
     me["In the background: GET /users/me"]
     report["Stderr only: the status line, or the reason it failed. The process stays up"]
     ready(["Ready: initialize and tools/list answer"])
-    read["Register the 14 read tools"]
+    read["Register the 16 read tools"]
     gate{"TAIGA_WRITE is 1 or true?"}
     write["Register the 13 write tools"]
     dgate{"TAIGA_DELETE is 1 or true?"}
